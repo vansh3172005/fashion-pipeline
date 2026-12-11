@@ -2,7 +2,7 @@
 
 ## Current catalogue (after the trims)
 
-Updated 2026-11-25 from `data/catalogue_women.db`. **11,814 items**: 7,458 clothes, 1,102 footwear, 3,254 accessories. The build report further down describes the catalogue as first built, before the trims.
+Updated 2026-12-11 from `data/catalogue_women.db`. **11,576 items**: 7,220 clothes, 1,102 footwear, 3,254 accessories. The build report further down describes the catalogue as first built, before the trims.
 
 ### How the catalogue got here
 
@@ -12,126 +12,132 @@ Updated 2026-11-25 from `data/catalogue_women.db`. **11,814 items**: 7,458 cloth
 | Size trim, clothes (`python -m pipeline.size_trim`) | 31,381 | 1,501 garments removed |
 | Size trim, footwear and accessories (`--accessories`) | 23,005 | 8,376 removed |
 | Diversity cap (`python -m pipeline.diversity_cap`) | 11,814 | 11,191 removed |
+| Look-alike trim (`python -m pipeline.lookalike`) | 11,666 | 148 garments removed |
+| Text-vector trim (`python -m pipeline.text_dedupe`) | 11,576 | 90 garments removed |
+| Exact-photo trim (`python -m pipeline.image_dedupe`) | 11,576 | none found |
 
 - **Size trim:** items whose detail-panel parameters all match (style, wear type, category, colour, secondary colour, pattern, fit, fabric, sleeve, neckline, occasion) keep one item per size; the rest were deleted permanently.
 - **Diversity cap:** at most 10 items per style × category × colour, spread over different varieties (pattern, fit, fabric, sleeve, neckline, sub-type), at most 3 of each. The catalogue from just before this step is in `data/backup_before_diversity/`.
+- **Look-alike trim:** the same garment from different brands: same style, category, colour, pattern, fit, fabric, sleeve, neckline and sub-type. The most complete item is kept (then the one with most sizes in stock). Clothes only; items missing colour, pattern or fit are never removed. Every removal is listed in `data/lookalike_review.csv`; backup in `data/backup_before_lookalike/`.
+- **Text-vector trim:** title plus parameters turned into bge-m3 text vectors; within the same category, style and colour, items at similarity 0.94 or above count as one garment and the most complete is kept. Colour variants are never compared. Review in `data/text_dedupe_review.csv`; backup in `data/backup_before_text_dedupe/`.
+- **Exact-photo trim:** the same main photo (fingerprint, DINOv2 image vector and pixel colours all match) and text similarity 0.94 or above, for repeats whose copies got different style or colour labels. Review in `data/image_dedupe_review.csv`; backup in `data/backup_before_image_dedupe/`.
 
 ### Items per style
 
 | Style | Clothes | % of clothes | All items | % of all |
 | --- | ---: | ---: | ---: | ---: |
-| Minimalist | 899 | 12% | 1,429 | 12% |
-| Classic | 904 | 12% | 1,534 | 13% |
-| Streetwear | 758 | 10% | 1,017 | 8.6% |
-| Boho | 861 | 12% | 1,536 | 13% |
-| Sporty | 879 | 12% | 919 | 7.8% |
-| Glam | 1,192 | 16% | 1,878 | 16% |
-| Ethnic fusion | 981 | 13% | 985 | 8.3% |
-| Traditional | 621 | 8.3% | 1,431 | 12% |
-| Edgy | 363 | 4.9% | 659 | 5.6% |
-| Unclassified | 0 | 0% | 426 | 3.6% |
+| Minimalist | 851 | 12% | 1,381 | 12% |
+| Classic | 874 | 12% | 1,504 | 13% |
+| Streetwear | 723 | 10% | 982 | 8.5% |
+| Boho | 849 | 12% | 1,524 | 13% |
+| Sporty | 848 | 12% | 888 | 7.7% |
+| Glam | 1,169 | 16% | 1,855 | 16% |
+| Ethnic fusion | 946 | 13% | 950 | 8.2% |
+| Traditional | 607 | 8.4% | 1,417 | 12% |
+| Edgy | 353 | 4.9% | 649 | 5.6% |
+| Unclassified | 0 | 0% | 426 | 3.7% |
 
 ### Departments
 
 | Department | Items | % |
 | --- | ---: | ---: |
-| topwear | 3,335 | 28% |
 | accessories | 3,254 | 28% |
-| fullbody | 2,474 | 21% |
-| bottomwear | 1,649 | 14% |
-| footwear | 1,102 | 9.3% |
+| topwear | 3,202 | 28% |
+| fullbody | 2,427 | 21% |
+| bottomwear | 1,591 | 14% |
+| footwear | 1,102 | 9.5% |
 
 ### Price bands
 
 | Band | Items | % |
 | --- | ---: | ---: |
-| cheap | 3,290 | 28% |
-| affordable | 4,339 | 37% |
-| luxury | 4,185 | 35% |
+| cheap | 3,187 | 28% |
+| affordable | 4,257 | 37% |
+| luxury | 4,132 | 36% |
 
 ### Style confidence
 
 | Confidence | Items | % |
 | --- | ---: | ---: |
-| high | 7,592 | 64% |
-| medium | 3,556 | 30% |
-| low | 666 | 5.6% |
+| high | 7,402 | 64% |
+| medium | 3,510 | 30% |
+| low | 664 | 5.7% |
 
 ### Items per site (72 sites)
 
 | Site | Items | % |
 | --- | ---: | ---: |
-| westside | 1,105 | 9.4% |
-| kazo | 799 | 6.8% |
-| okhai | 577 | 4.9% |
-| littleboxindia | 573 | 4.9% |
-| nicobar | 502 | 4.2% |
-| berrylush | 498 | 4.2% |
-| tjori | 488 | 4.1% |
-| sassafras | 315 | 2.7% |
-| rareism | 309 | 2.6% |
-| suta | 304 | 2.6% |
-| bonkerscorner | 302 | 2.6% |
-| wforwoman | 280 | 2.4% |
-| shopmulmul | 266 | 2.3% |
-| street9 | 256 | 2.2% |
-| weaverstory | 251 | 2.1% |
-| shopforaurelia | 240 | 2.0% |
-| torani | 232 | 2.0% |
-| aachho | 228 | 1.9% |
-| papadontpreach | 216 | 1.8% |
-| kicaactive | 198 | 1.7% |
-| lakshita | 195 | 1.7% |
-| silvertraq | 171 | 1.4% |
-| libas | 165 | 1.4% |
-| jaipurkurti | 144 | 1.2% |
-| cottonworld | 140 | 1.2% |
-| chumbak | 134 | 1.1% |
-| karagiri | 123 | 1.0% |
-| janasya | 120 | 1.0% |
-| missprint | 120 | 1.0% |
-| aisharao | 117 | 1.0% |
-| saundh | 116 | 1.0% |
-| saltattire | 111 | 0.9% |
-| rustorange | 108 | 0.9% |
+| westside | 1,086 | 9.4% |
+| kazo | 790 | 6.8% |
+| okhai | 576 | 5.0% |
+| littleboxindia | 568 | 4.9% |
+| nicobar | 496 | 4.3% |
+| tjori | 486 | 4.2% |
+| berrylush | 478 | 4.1% |
+| rareism | 303 | 2.6% |
+| sassafras | 301 | 2.6% |
+| bonkerscorner | 294 | 2.5% |
+| suta | 287 | 2.5% |
+| wforwoman | 268 | 2.3% |
+| shopmulmul | 265 | 2.3% |
+| street9 | 252 | 2.2% |
+| weaverstory | 247 | 2.1% |
+| shopforaurelia | 232 | 2.0% |
+| torani | 230 | 2.0% |
+| aachho | 228 | 2.0% |
+| papadontpreach | 215 | 1.9% |
+| kicaactive | 194 | 1.7% |
+| lakshita | 194 | 1.7% |
+| silvertraq | 162 | 1.4% |
+| libas | 158 | 1.4% |
+| jaipurkurti | 140 | 1.2% |
+| chumbak | 134 | 1.2% |
+| cottonworld | 131 | 1.1% |
+| missprint | 119 | 1.0% |
+| karagiri | 117 | 1.0% |
+| aisharao | 114 | 1.0% |
+| saundh | 114 | 1.0% |
+| janasya | 109 | 0.9% |
+| saltattire | 107 | 0.9% |
 | ridhimehra | 104 | 0.9% |
-| kharakapas | 102 | 0.9% |
+| rustorange | 103 | 0.9% |
+| kharakapas | 101 | 0.9% |
 | femmella | 98 | 0.8% |
 | tilfi | 90 | 0.8% |
 | thelabellife | 89 | 0.8% |
-| lavanyathelabel | 87 | 0.7% |
+| lavanyathelabel | 87 | 0.8% |
 | houseoffett | 85 | 0.7% |
-| thekaftancompany | 79 | 0.7% |
-| blissclub | 76 | 0.6% |
-| chidiyaa | 76 | 0.6% |
+| thekaftancompany | 78 | 0.7% |
+| chidiyaa | 76 | 0.7% |
+| blissclub | 74 | 0.6% |
 | stylestone | 74 | 0.6% |
-| ekaya | 70 | 0.6% |
-| gulabojaipur | 70 | 0.6% |
 | doodlage | 69 | 0.6% |
+| ekaya | 69 | 0.6% |
+| gulabojaipur | 68 | 0.6% |
 | thesummerhouse | 68 | 0.6% |
-| houseofmasaba | 67 | 0.6% |
-| theindianethnicco | 66 | 0.6% |
-| seemagujral | 66 | 0.6% |
+| houseofmasaba | 66 | 0.6% |
+| theindianethnicco | 65 | 0.6% |
+| seemagujral | 62 | 0.5% |
 | ambraee | 59 | 0.5% |
-| scakhi | 56 | 0.5% |
-| chkokko | 55 | 0.5% |
+| scakhi | 55 | 0.5% |
 | labelearthen | 54 | 0.5% |
+| chkokko | 51 | 0.4% |
 | bunaai | 49 | 0.4% |
-| bohemiandream | 48 | 0.4% |
 | duskattire | 47 | 0.4% |
+| bohemiandream | 46 | 0.4% |
 | boldfit | 44 | 0.4% |
-| capsul | 42 | 0.4% |
-| indoera | 41 | 0.3% |
-| houseofchikankari | 34 | 0.3% |
+| capsul | 41 | 0.4% |
+| indoera | 37 | 0.3% |
 | huemn | 32 | 0.3% |
 | vastramay | 32 | 0.3% |
-| fuaark | 26 | 0.2% |
-| nobero | 24 | 0.2% |
+| houseofchikankari | 31 | 0.3% |
+| fuaark | 24 | 0.2% |
+| nobero | 21 | 0.2% |
 | ituvana | 16 | 0.1% |
 | kalakaarihaath | 5 | 0.0% |
 | campussutra | 4 | 0.0% |
-| veirdo | 3 | 0.0% |
 | noughtone | 3 | 0.0% |
+| veirdo | 3 | 0.0% |
 | freakins | 1 | 0.0% |
 
 ---

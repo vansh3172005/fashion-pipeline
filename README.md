@@ -21,13 +21,13 @@ There is also a separate **women's catalogue** (nine styles). It is built by
 the same commands with `--gender women`; see [Women's catalogue](#womens-catalogue).
 The header **Men / Women** switch flips the page between the two.
 
-**Current catalogues** (after the size trim and diversity cap, see
-[Trimming](#trimming-one-per-size-and-a-diversity-cap)):
+**Current catalogues** (after the size trim, diversity cap and the three
+duplicate trims, see [Trimming](#trimming-sizes-variety-and-duplicates)):
 
 | | Clothes | Footwear | Accessories | Total | Report |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Men | 5,121 | 446 | 958 | **6,525** | [`catalogue_report.md`](catalogue_report.md) |
-| Women | 7,458 | 1,102 | 3,254 | **11,814** | [`catalogue_report_women.md`](catalogue_report_women.md) |
+| Men | 4,726 | 446 | 958 | **6,130** | [`catalogue_report.md`](catalogue_report.md) |
+| Women | 7,220 | 1,102 | 3,254 | **11,576** | [`catalogue_report_women.md`](catalogue_report_women.md) |
 
 As first built, the men's catalogue held 17,445 items (13,957 garments, chosen
 from a men's pool of 72,330) and the women's 32,882 (13,614 garments).
@@ -42,6 +42,9 @@ sites.json ─▶ fetch     public Shopify feeds of 41 sites (+ men's collection
                         run.py       catalogue_report.md
            ─▶ size_trim     one item per size among items with identical parameters
            ─▶ diversity_cap at most 10 per style × category × colour, varied
+           ─▶ lookalike     same garment from another brand (same 8 parameters + sub-type)
+           ─▶ text_dedupe   near-identical title + parameters (bge-m3 vectors, ≥ 0.94, same colour)
+           ─▶ image_dedupe  same main photo + same text (DINOv2 + pixel colours)
            ─▶ serve     http://localhost:8000 (this computer only)
                         web/recommend.js  outfits from outfit_styling_rules.md
 ```
@@ -56,13 +59,23 @@ python -m pipeline.run scrape               # fetch + build (≈15 min fetch, �
 python -m pipeline.size_trim                # one item per size (clothes)
 python -m pipeline.size_trim --accessories  # the same for footwear and accessories
 python -m pipeline.diversity_cap            # at most 10 per style × category × colour
+python -m pipeline.lookalike --apply        # same garment from another brand
+.venv-gpu/Scripts/python -m pipeline.text_dedupe --apply           # needs the GPU environment
+.venv-gpu/Scripts/python -m pipeline.image_dedupe --fetch --apply  # downloads main photos first
 python -m pipeline.run serve                # open http://localhost:8000
 ```
 
-A rebuild brings back every item the trims removed, so run the three trim steps
+A rebuild brings back every item the trims removed, so run the six trim steps
 again, in this order, after any `build` or `scrape`. Each takes `--gender men`,
-`--gender women` or `both` (the default), and `--dry-run` prints the counts
-without changing anything.
+`--gender women` or `both` (the default). For `size_trim` and `diversity_cap`,
+`--dry-run` prints the counts without changing anything; the three duplicate
+trims change nothing unless given `--apply`, and without it write their review
+CSV only.
+
+`text_dedupe` and `image_dedupe` need PyTorch and Hugging Face `transformers`
+(the project uses a separate `.venv-gpu`: Python 3.12, torch 2.6 + CUDA 12.4,
+transformers 5). The models (`BAAI/bge-m3`, `facebook/dinov2-base`) download on
+first use; set `HF_HUB_OFFLINE=1` afterwards. They run on CPU too, slowly.
 
 The steps can also be run on their own:
 
@@ -223,9 +236,9 @@ follows the item's data:
 All 13,957 sketches take about 20 seconds to draw. They are drawings made from
 the data, not photos: an unusual cut is shown as its closest template.
 
-## Trimming: one per size and a diversity cap
+## Trimming: sizes, variety and duplicates
 
-Two steps run on the built catalogue databases (they never touch the raw feeds
+Six steps run on the built catalogue databases (they never touch the raw feeds
 in `data/raw/` and `data/raw_women/`):
 
 1. **Size trim** (`pipeline/size_trim.py`). Items whose detail-panel parameters
@@ -242,12 +255,47 @@ in `data/raw/` and `data/raw_women/`):
    `--per-variety`. The catalogues from just before this step are kept in
    `data/backup_before_diversity/`; copy them back into `data/` and `web/` to undo.
 
+The next three steps remove duplicates: the same garment listed more than once,
+across brands or by one shop. They are clothes only (footwear and accessories
+are left alone) and in every group keep the most complete item (most details
+filled in), then the one with most sizes in stock. Each writes every removal
+next to the item it duplicates to a review CSV in `data/`, and backs the
+catalogue up to `data/backup_before_<step>/` before deleting (the first backup
+is never overwritten; copy it back into `data/` and `web/` to undo). Sketch
+files are kept.
+
+3. **Look-alike trim** (`pipeline/lookalike.py`). Garments with the same
+   style, category, colour, pattern, fit, fabric, sleeve, neckline and
+   sub-type (wear types) count as one garment, whichever brand sells them.
+   Items missing colour, pattern or fit are never removed.
+4. **Text-vector trim** (`pipeline/text_dedupe.py`). Each garment's title plus
+   parameters becomes a bge-m3 text vector. Within the same category, style
+   and colour, garments at cosine similarity 0.94 or above count as one
+   (`--threshold`). Colour variants are never compared and items without a
+   colour are never removed. 0.94 was chosen from a review of the pairs: at
+   0.96+ they were exact repeats, around 0.94 near-identical versions, below
+   0.92 mostly different garments.
+5. **Exact-photo trim** (`pipeline/image_dedupe.py`). Repeats whose copies got
+   different style or colour labels, so the text step never compared them. Two
+   garments in the same department count as one when their main photos match
+   (difference hash within 3 bits, DINOv2 similarity ≥ 0.95, and 16×16 pixel
+   colours within 1.5 on average), their text similarity is ≥ 0.94, and they
+   share a colour label or a title. The pixel check matters: shops such as
+   Nobero shoot every colour in one template, which the hash and DINOv2 barely
+   tell apart. Photos shared by more than 4 garments (logos, size charts) are
+   ignored. Main photos are cached at 256 px in `data/image_cache/`; `--fetch`
+   downloads missing ones. Looser rules (similar text + similar photo) were
+   tried and rejected: they merged different designs from one photo shoot.
+
 | Step | Men | Women |
 | --- | ---: | ---: |
 | As built | 17,445 | 32,882 |
 | Size trim, clothes | 14,042 | 31,381 |
 | Size trim, footwear and accessories | 12,463 | 23,005 |
-| Diversity cap | **6,525** | **11,814** |
+| Diversity cap | 6,525 | 11,814 |
+| Look-alike trim | 6,285 | 11,666 |
+| Text-vector trim | 6,131 | 11,576 |
+| Exact-photo trim | **6,130** | **11,576** |
 
 ## Frontend
 
@@ -317,7 +365,7 @@ New categories: `kurta`, `kurta_set`, `sherwani`, `ethnic_jacket`, `pyjama` and
 
 ## Tests
 
-`python -m pytest tests` runs 247 offline tests (132 men's, 115 women's in
+`python -m pytest tests` runs 270 offline tests (115 of them women's, in
 `tests/test_style_women.py`), and `node tests/test_recommend.js` runs the 6
 recommender tests. They cover:
 
@@ -326,6 +374,7 @@ recommender tests. They cover:
   conflict rule;
 - the men's scope, dedupe and balancing;
 - sketch rendering;
+- the three duplicate trims (with fake embedders, so no models are needed);
 - an end-to-end `scrape` (fetch + build) against local mock stores;
 - the recommender's must-match rules, size matching, scoring, outfit building,
   the mis-label guard, and outfits for every style in both real catalogues.

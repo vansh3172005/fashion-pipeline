@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Document | SRS.md |
-| Version | 3.2 (adds the size trim, diversity cap, grouping, outfit recommender and the new analytics; 3.1 added the women's catalogue) |
-| Date | 2026-11-25 |
+| Version | 3.3 (adds the three duplicate trims: look-alike, text vectors, exact photo; 3.2 added the size trim, diversity cap, grouping, outfit recommender and the new analytics; 3.1 added the women's catalogue) |
+| Date | 2026-12-11 |
 | Author | Vansh (requirements), drafted with Claude |
-| Status | Implemented. Current catalogues after the trims: men 6,525 items (`catalogue_report.md`), women 11,814 items (`catalogue_report_women.md`). As built: men 13,957 garments, women 13,614 garments. |
+| Status | Implemented. Current catalogues after the trims: men 6,130 items (`catalogue_report.md`), women 11,576 items (`catalogue_report_women.md`). As built: men 13,957 garments, women 13,614 garments. |
 
 RFC 2119 keywords apply. IDs are stable; reference them in commits and tests.
 
@@ -135,7 +135,7 @@ small samples.
 | --- | --- | --- |
 | FR-STO-1 | MUST | A site's rows SHALL be replaced in one transaction. A failed or blocked run SHALL NOT delete good data. One `scrape_runs` row per run SHALL be logged. |
 | FR-STO-2 | MUST | A v1 database SHALL be preserved as `items_v1` rather than deleted. |
-| FR-CLI-1 | MUST | The commands SHALL be `check` (`--count`), `fetch`, `build`, `scrape` (fetch + build), `sketch`, `audit`, `params`, `images`, `export`, `report` and `serve`. `fetch` caches raw feeds so `build` runs offline. The trim steps are `python -m pipeline.size_trim` (`--accessories`) and `python -m pipeline.diversity_cap`, each with `--gender` and `--dry-run`. |
+| FR-CLI-1 | MUST | The commands SHALL be `check` (`--count`), `fetch`, `build`, `scrape` (fetch + build), `sketch`, `audit`, `params`, `images`, `export`, `report` and `serve`. `fetch` caches raw feeds so `build` runs offline. The trim steps are `python -m pipeline.size_trim` (`--accessories`) and `python -m pipeline.diversity_cap`, each with `--gender` and `--dry-run`, then the duplicate trims `python -m pipeline.lookalike`, `pipeline.text_dedupe` and `pipeline.image_dedupe` (`--fetch`), each with `--gender`, `--review` and `--apply` (without `--apply` they only report). |
 
 ### 2.8 Women's catalogue (v3.1, see `style_taxonomy_women.md`)
 
@@ -154,7 +154,11 @@ small samples.
 | --- | --- | --- |
 | FR-TRIM-1 | MUST | **Size trim** (`pipeline/size_trim.py`): items whose detail-panel parameters all match (style, wear type, category, gender, colour, secondary colour, pattern, fit, fabric, sleeve, neckline, occasion) SHALL keep the fewest items that cover every size the group offers; the rest SHALL be deleted from the catalogue database, its export and their sketches. Clothes by default; footwear and accessories with `--accessories`. |
 | FR-TRIM-2 | MUST | **Diversity cap** (`pipeline/diversity_cap.py`): at most `--cap` (10) items per style x category x colour, picked round-robin across varieties (pattern, fit, fabric, sleeve, neckline, sub-type) with at most `--per-variety` (3) of each. A backup SHALL be written to `data/backup_before_diversity/` before deleting. |
-| FR-TRIM-3 | MUST | The trims SHALL NOT touch the raw feeds. After any `build` or `scrape`, they SHALL be rerun in the order size trim, size trim `--accessories`, diversity cap. |
+| FR-TRIM-3 | MUST | The trims SHALL NOT touch the raw feeds. After any `build` or `scrape`, they SHALL be rerun in the order size trim, size trim `--accessories`, diversity cap, look-alike, text vectors, exact photo. |
+| FR-TRIM-4 | MUST | **Duplicate trims, common rules** (v3.3): clothes only (topwear, bottomwear, fullbody). In each duplicate group the item with most details filled in SHALL be kept, then the one with most sizes in stock. Without `--apply` nothing SHALL change; every removal SHALL be written next to the item it duplicates to a review CSV in `data/`. With `--apply` the database and JSON export SHALL first be copied to `data/backup_before_<step>/` (an existing backup SHALL NOT be overwritten). |
+| FR-TRIM-5 | MUST | **Look-alike trim** (`pipeline/lookalike.py`): garments with the same style, category, colour, pattern, fit, fabric, sleeve, neckline and sub-type (wear types) SHALL count as one garment across brands. Items missing colour, pattern or fit SHALL NOT be removed. |
+| FR-TRIM-6 | MUST | **Text-vector trim** (`pipeline/text_dedupe.py`): title plus parameters SHALL be embedded with `BAAI/bge-m3` (dense, L2-normalised); within the same category, style and colour, garments at cosine similarity ≥ `--threshold` (0.94) SHALL count as one. Colour variants SHALL NOT be compared; items without a colour SHALL NOT be removed. |
+| FR-TRIM-7 | MUST | **Exact-photo trim** (`pipeline/image_dedupe.py`): within a department, two garments SHALL count as one only if their main photos match on all three checks (64-bit difference hash within 3 bits, `facebook/dinov2-base` similarity ≥ 0.95, 16×16 RGB thumbnails differing by ≤ 1.5 on average), their text similarity is ≥ 0.94, and they share a colour label or a normalised title. Photos shared by more than 4 garments SHALL be ignored. Main photos SHALL be cached at 256 px in `data/image_cache/`; `--fetch` downloads missing ones with the scraper's User-Agent. |
 
 ### 2.10 Outfit recommender (v3.2, see `outfit_styling_rules.md`)
 
@@ -173,13 +177,14 @@ small samples.
 | NFR-LEGAL-1 | Respect robots.txt. Never circumvent blocks (no proxies, header spoofing or CAPTCHA solving). Review the site's terms before production use. |
 | NFR-LEGAL-2 | Scraped data, photos and derived sketches are for internal use only. `serve` SHALL bind to 127.0.0.1 only. The public tunnel (`serve_live.py` + cloudflared) has been removed and SHALL NOT be reintroduced. |
 | NFR-MNT-1 | Rules live in `classify.py`, fetching in `scrape.py`, persistence in `store.py` and image processing in `imaging.py`. |
-| NFR-MNT-2 | `python -m pytest tests` passes with no network access. |
+| NFR-MNT-2 | `python -m pytest tests` passes with no network access and without PyTorch or the models (the duplicate-trim tests use fake embedders). |
+| NFR-DEP-1 | `text_dedupe` and `image_dedupe` need PyTorch and Hugging Face `transformers` (kept in a separate `.venv-gpu`); the models download once and then run offline with `HF_HUB_OFFLINE=1`. A CUDA GPU is optional. |
 | NFR-SEC-1 | No credentials or secrets in code or config. The contact address comes from the environment. |
 | NFR-DOC-1 | The README documents setup, commands, parameter sources, the schema and known limitations. |
 
 ## 4. Acceptance criteria
 
-1. `pytest` passes offline (247 tests, including every section 9 case of both taxonomies), and `node tests/test_recommend.js` passes (6 tests).
+1. `pytest` passes offline (270 tests, including every section 9 case of both taxonomies), and `node tests/test_recommend.js` passes (6 tests).
 2. `check --count` prints OK and a men's count for each usable site.
 3. `build` produces 13,000–15,000 items. Each style meets 1,600–1,900 or is
    reported as short with its pool exhausted, and unclassified is ≤ 10% of the
@@ -207,10 +212,17 @@ small samples.
   real edgy cue is used. More edgy labels with open feeds would close the gap.
 - **Women's site list:** about 20 brands named in `style_taxonomy_women.md` have
   no usable public feed (see README) and are replaced by other Indian labels.
-- **Trims are text-based:** the size trim and diversity cap compare extracted
-  parameters, not photos, so two different products with identical parameters
-  count as the same look. The size trim is permanent; only the diversity cap
-  has a backup.
+- **Trims are mostly text-based:** the size trim, diversity cap, look-alike
+  and text-vector trims compare extracted parameters and titles, not photos,
+  so two different products with identical parameters count as the same look,
+  and a garment with a misread colour can escape the duplicate trims. The size
+  trim is permanent; the diversity cap and the three duplicate trims have
+  backups.
+- **Photo matching is colour-blind:** the difference hash and DINOv2 barely
+  see colour, and some shops shoot every colour in one template. The
+  exact-photo trim therefore also compares pixel colours and requires matching
+  text; looser photo rules merged different designs and were not adopted.
+  Only garments whose main photo downloaded are compared.
 - **Recommender:** outfits rely on the extracted tags; a misread colour or a
   mislabelled item can still enter an outfit. Men's ethnic footwear is thin (2
   items), so men's kurta outfits often use sandals or loafers.
