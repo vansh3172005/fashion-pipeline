@@ -2,7 +2,7 @@
 
 ## Current catalogue (after the trims)
 
-Updated 2026-12-11 from `data/catalogue.db`. **6,130 items**: 4,726 clothes, 446 footwear, 958 accessories. The build report further down describes the catalogue as first built, before the trims.
+Updated 2026-12-12 from `data/catalogue.db`. **2,775 items**, all clothes (footwear and accessories were removed on 2026-12-12). The build report further down describes the catalogue as first built, before the trims.
 
 ### How the catalogue got here
 
@@ -15,95 +15,95 @@ Updated 2026-12-11 from `data/catalogue.db`. **6,130 items**: 4,726 clothes, 446
 | Look-alike trim (`python -m pipeline.lookalike`) | 6,285 | 240 garments removed |
 | Text-vector trim (`python -m pipeline.text_dedupe`) | 6,131 | 154 garments removed |
 | Exact-photo trim (`python -m pipeline.image_dedupe`) | 6,130 | 1 garment removed |
+| Clothes-only cut (`diversity_cap --cap 4 --only topwear,bottomwear,fullbody --drop-others`, 2026-12-12) | 2,775 | 1,404 footwear and accessories removed, 1,951 clothes removed |
 
 - **Size trim:** items whose detail-panel parameters all match (style, wear type, category, colour, secondary colour, pattern, fit, fabric, sleeve, neckline, occasion) keep one item per size; the rest were deleted permanently.
 - **Diversity cap:** at most 10 items per style × category × colour, spread over different varieties (pattern, fit, fabric, sleeve, neckline, sub-type), at most 3 of each. The catalogue from just before this step is in `data/backup_before_diversity/`.
 - **Look-alike trim:** the same garment from different brands: same style, category, colour, pattern, fit, fabric, sleeve, neckline and sub-type. The most complete item is kept (then the one with most sizes in stock). Clothes only; items missing colour, pattern or fit are never removed. Every removal is listed in `data/lookalike_review.csv`; backup in `data/backup_before_lookalike/`.
 - **Text-vector trim:** title plus parameters turned into bge-m3 text vectors; within the same category, style and colour, items at similarity 0.94 or above count as one garment and the most complete is kept. Colour variants are never compared. Review in `data/text_dedupe_review.csv`; backup in `data/backup_before_text_dedupe/`.
 - **Exact-photo trim:** the same main photo (fingerprint, DINOv2 image vector and pixel colours all match) and text similarity 0.94 or above, for repeats whose copies got different style or colour labels. Review in `data/image_dedupe_review.csv`; backup in `data/backup_before_image_dedupe/`.
+- **Clothes-only cut (2026-12-12):** footwear and accessories were removed, and the clothes were capped at 4 per style × category × colour (picked across varieties, at most 3 of one kind, in-stock first). The catalogue from just before this step is in `data/backup_before_cap4/`. Outfits need footwear, so the outfit builder currently finds no outfits.
 
 ### Items per style
 
 | Style | Clothes | % of clothes | All items | % of all |
 | --- | ---: | ---: | ---: | ---: |
-| Minimalist | 779 | 16% | 1,004 | 16% |
-| Classic | 656 | 14% | 1,117 | 18% |
-| Streetwear | 874 | 18% | 1,289 | 21% |
-| Boho | 379 | 8.0% | 409 | 6.7% |
-| Sporty | 510 | 11% | 574 | 9.4% |
-| Glam | 592 | 13% | 687 | 11% |
-| Ethnic fusion | 457 | 9.7% | 457 | 7.5% |
-| Traditional | 479 | 10% | 545 | 8.9% |
-| Unclassified | 0 | 0% | 48 | 0.8% |
+| Minimalist | 450 | 16% | 450 | 16% |
+| Classic | 356 | 13% | 356 | 13% |
+| Streetwear | 481 | 17% | 481 | 17% |
+| Boho | 239 | 8.6% | 239 | 8.6% |
+| Sporty | 324 | 12% | 324 | 12% |
+| Glam | 355 | 13% | 355 | 13% |
+| Ethnic fusion | 298 | 11% | 298 | 11% |
+| Traditional | 272 | 9.8% | 272 | 9.8% |
+| Unclassified | 0 | 0% | 0 | 0% |
 
 ### Departments
 
 | Department | Items | % |
 | --- | ---: | ---: |
-| topwear | 3,110 | 51% |
-| bottomwear | 959 | 16% |
-| accessories | 958 | 16% |
-| fullbody | 657 | 11% |
-| footwear | 446 | 7.3% |
+| topwear | 1,769 | 64% |
+| bottomwear | 593 | 21% |
+| fullbody | 413 | 15% |
 
 ### Price bands
 
 | Band | Items | % |
 | --- | ---: | ---: |
-| cheap | 1,539 | 25% |
-| affordable | 2,572 | 42% |
-| luxury | 2,019 | 33% |
+| cheap | 616 | 22% |
+| affordable | 1,143 | 41% |
+| luxury | 1,016 | 37% |
 
 ### Style confidence
 
 | Confidence | Items | % |
 | --- | ---: | ---: |
-| high | 4,426 | 72% |
-| medium | 1,458 | 24% |
-| low | 246 | 4.0% |
+| high | 2,120 | 76% |
+| medium | 560 | 20% |
+| low | 95 | 3.4% |
 
 ### Items per site (38 sites)
 
 | Site | Items | % |
 | --- | ---: | ---: |
-| snitch | 584 | 9.5% |
-| houseofrare | 527 | 8.6% |
-| blackberrys | 369 | 6.0% |
-| kisah | 366 | 6.0% |
-| vastramay | 334 | 5.4% |
-| wrogn | 294 | 4.8% |
-| campussutra | 278 | 4.5% |
-| styleunion | 269 | 4.4% |
-| thebearhouse | 259 | 4.2% |
-| capsul | 236 | 3.8% |
-| jompers | 229 | 3.7% |
-| powerlook | 205 | 3.3% |
-| bananaclub | 203 | 3.3% |
-| nobero | 198 | 3.2% |
-| jadeblue | 190 | 3.1% |
-| bonkerscorner | 154 | 2.5% |
-| nicobar | 151 | 2.5% |
-| sanwara | 128 | 2.1% |
-| dennislingo | 127 | 2.1% |
-| canvasandweaves | 124 | 2.0% |
-| sojanya | 124 | 2.0% |
-| fuaark | 92 | 1.5% |
-| urbanmonkey | 91 | 1.5% |
-| andamen | 83 | 1.4% |
-| fugazee | 80 | 1.3% |
-| chkokko | 63 | 1.0% |
-| boldfit | 60 | 1.0% |
-| mydesignation | 51 | 0.8% |
-| saphed | 46 | 0.8% |
-| underratedclub | 35 | 0.6% |
-| jodi | 33 | 0.5% |
-| ethnicplus | 30 | 0.5% |
-| almostgods | 25 | 0.4% |
-| okhai | 25 | 0.4% |
-| manan | 22 | 0.4% |
-| houseofmasaba | 18 | 0.3% |
-| offduty | 14 | 0.2% |
-| houseofmen | 13 | 0.2% |
+| kisah | 219 | 7.9% |
+| houseofrare | 187 | 6.7% |
+| snitch | 186 | 6.7% |
+| styleunion | 166 | 6.0% |
+| vastramay | 153 | 5.5% |
+| jompers | 148 | 5.3% |
+| campussutra | 144 | 5.2% |
+| nobero | 109 | 3.9% |
+| thebearhouse | 107 | 3.9% |
+| powerlook | 105 | 3.8% |
+| bananaclub | 100 | 3.6% |
+| jadeblue | 100 | 3.6% |
+| wrogn | 98 | 3.5% |
+| canvasandweaves | 87 | 3.1% |
+| bonkerscorner | 85 | 3.1% |
+| sojanya | 79 | 2.8% |
+| nicobar | 77 | 2.8% |
+| blackberrys | 71 | 2.6% |
+| capsul | 63 | 2.3% |
+| dennislingo | 54 | 1.9% |
+| fugazee | 51 | 1.8% |
+| sanwara | 48 | 1.7% |
+| andamen | 45 | 1.6% |
+| urbanmonkey | 42 | 1.5% |
+| chkokko | 40 | 1.4% |
+| fuaark | 35 | 1.3% |
+| saphed | 32 | 1.2% |
+| jodi | 25 | 0.9% |
+| mydesignation | 24 | 0.9% |
+| ethnicplus | 19 | 0.7% |
+| underratedclub | 16 | 0.6% |
+| almostgods | 15 | 0.5% |
+| manan | 14 | 0.5% |
+| boldfit | 10 | 0.4% |
+| houseofmen | 6 | 0.2% |
+| offduty | 6 | 0.2% |
+| okhai | 6 | 0.2% |
+| houseofmasaba | 3 | 0.1% |
 
 ---
 

@@ -56,7 +56,7 @@ are listed as `unspecified` (or `n/a` where the parameter doesn't apply).
 ### `GET /api/health`
 
 ```json
-{"status": "ok", "items": {"men": 6130, "women": 11576}}
+{"status": "ok", "items": {"men": 2775, "women": 4289}}
 ```
 
 ### `GET /api/items`: list, filter, sort and page

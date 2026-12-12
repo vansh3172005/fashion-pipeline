@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Document | SRS.md |
-| Version | 3.3 (adds the three duplicate trims: look-alike, text vectors, exact photo; 3.2 added the size trim, diversity cap, grouping, outfit recommender and the new analytics; 3.1 added the women's catalogue) |
-| Date | 2026-12-11 |
+| Version | 3.4 (clothes-only catalogues: footwear and accessories removed, clothes capped at 4; 3.3 added the three duplicate trims: look-alike, text vectors, exact photo; 3.2 added the size trim, diversity cap, grouping, outfit recommender and the new analytics; 3.1 added the women's catalogue) |
+| Date | 2026-12-12 |
 | Author | Vansh (requirements), drafted with Claude |
-| Status | Implemented. Current catalogues after the trims: men 6,130 items (`catalogue_report.md`), women 11,576 items (`catalogue_report_women.md`). As built: men 13,957 garments, women 13,614 garments. |
+| Status | Implemented. Current catalogues after the trims: clothes only, men 2,775 items (`catalogue_report.md`), women 4,289 items (`catalogue_report_women.md`). As built: men 13,957 garments, women 13,614 garments. |
 
 RFC 2119 keywords apply. IDs are stable; reference them in commits and tests.
 
@@ -154,11 +154,12 @@ small samples.
 | --- | --- | --- |
 | FR-TRIM-1 | MUST | **Size trim** (`pipeline/size_trim.py`): items whose detail-panel parameters all match (style, wear type, category, gender, colour, secondary colour, pattern, fit, fabric, sleeve, neckline, occasion) SHALL keep the fewest items that cover every size the group offers; the rest SHALL be deleted from the catalogue database, its export and their sketches. Clothes by default; footwear and accessories with `--accessories`. |
 | FR-TRIM-2 | MUST | **Diversity cap** (`pipeline/diversity_cap.py`): at most `--cap` (10) items per style x category x colour, picked round-robin across varieties (pattern, fit, fabric, sleeve, neckline, sub-type) with at most `--per-variety` (3) of each. A backup SHALL be written to `data/backup_before_diversity/` before deleting. |
-| FR-TRIM-3 | MUST | The trims SHALL NOT touch the raw feeds. After any `build` or `scrape`, they SHALL be rerun in the order size trim, size trim `--accessories`, diversity cap, look-alike, text vectors, exact photo. |
+| FR-TRIM-3 | MUST | The trims SHALL NOT touch the raw feeds. After any `build` or `scrape`, they SHALL be rerun in the order size trim, size trim `--accessories`, diversity cap, look-alike, text vectors, exact photo, clothes-only cut. |
 | FR-TRIM-4 | MUST | **Duplicate trims, common rules** (v3.3): clothes only (topwear, bottomwear, fullbody). In each duplicate group the item with most details filled in SHALL be kept, then the one with most sizes in stock. Without `--apply` nothing SHALL change; every removal SHALL be written next to the item it duplicates to a review CSV in `data/`. With `--apply` the database and JSON export SHALL first be copied to `data/backup_before_<step>/` (an existing backup SHALL NOT be overwritten). |
 | FR-TRIM-5 | MUST | **Look-alike trim** (`pipeline/lookalike.py`): garments with the same style, category, colour, pattern, fit, fabric, sleeve, neckline and sub-type (wear types) SHALL count as one garment across brands. Items missing colour, pattern or fit SHALL NOT be removed. |
 | FR-TRIM-6 | MUST | **Text-vector trim** (`pipeline/text_dedupe.py`): title plus parameters SHALL be embedded with `BAAI/bge-m3` (dense, L2-normalised); within the same category, style and colour, garments at cosine similarity ≥ `--threshold` (0.94) SHALL count as one. Colour variants SHALL NOT be compared; items without a colour SHALL NOT be removed. |
 | FR-TRIM-7 | MUST | **Exact-photo trim** (`pipeline/image_dedupe.py`): within a department, two garments SHALL count as one only if their main photos match on all three checks (64-bit difference hash within 3 bits, `facebook/dinov2-base` similarity ≥ 0.95, 16×16 RGB thumbnails differing by ≤ 1.5 on average), their text similarity is ≥ 0.94, and they share a colour label or a normalised title. Photos shared by more than 4 garments SHALL be ignored. Main photos SHALL be cached at 256 px in `data/image_cache/`; `--fetch` downloads missing ones with the scraper's User-Agent. |
+| FR-TRIM-8 | MUST | **Clothes-only cut** (v3.4): the diversity cap SHALL accept `--only` (departments to cap; others untouched), `--drop-others` (delete every item outside `--only`; requires `--only`) and `--backup` (backup folder). The catalogues SHALL be produced with `--cap 4 --only topwear,bottomwear,fullbody --drop-others --backup data/backup_before_cap4`, leaving no footwear or accessories. |
 
 ### 2.10 Outfit recommender (v3.2, see `outfit_styling_rules.md`)
 
@@ -168,7 +169,7 @@ small samples.
 | FR-REC-2 | MUST | The Outfits tab SHALL find every outfit the catalogue can make (no cap) for a chosen outfit type, style, occasion, budget and size, showing a live count, the first 48 at once and "Show 48 more" for the rest; each outfit SHALL show its pieces' sketches, a short reason, the rules met and the total price. |
 | FR-REC-3 | MUST | The item drawer SHALL show **Complete the look**: up to 3 outfits built around that item, with "Other looks". |
 | FR-REC-4 | MUST | Within one set a garment SHALL appear once and a footwear or accessory item at most three times. Pieces whose title contradicts their category SHALL never be suggested. |
-| FR-REC-5 | MUST | `node tests/test_recommend.js` SHALL pass. |
+| FR-REC-5 | MUST | `node tests/test_recommend.js` SHALL pass. **Not met since v3.4:** the catalogues hold no footwear, which every outfit template needs, so the real-catalogue outfit check fails and FR-REC-2/3 return no outfits. |
 
 ## 3. Non-functional requirements
 
@@ -184,7 +185,7 @@ small samples.
 
 ## 4. Acceptance criteria
 
-1. `pytest` passes offline (270 tests, including every section 9 case of both taxonomies), and `node tests/test_recommend.js` passes (6 tests).
+1. `pytest` passes offline (275 tests, including every section 9 case of both taxonomies), and `node tests/test_recommend.js` passes (6 tests).
 2. `check --count` prints OK and a men's count for each usable site.
 3. `build` produces 13,000–15,000 items. Each style meets 1,600–1,900 or is
    reported as short with its pool exhausted, and unclassified is ≤ 10% of the
@@ -223,6 +224,9 @@ small samples.
   exact-photo trim therefore also compares pixel colours and requires matching
   text; looser photo rules merged different designs and were not adopted.
   Only garments whose main photo downloaded are compared.
+- **No footwear or accessories (v3.4):** removed by the clothes-only cut, so the
+  outfit recommender builds no outfits (acceptance criterion 7 and FR-REC-5
+  fail) until footwear is made optional in the templates or restored.
 - **Recommender:** outfits rely on the extracted tags; a misread colour or a
   mislabelled item can still enter an outfit. Men's ethnic footwear is thin (2
   items), so men's kurta outfits often use sandals or loafers.

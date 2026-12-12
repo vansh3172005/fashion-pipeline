@@ -21,13 +21,19 @@ There is also a separate **women's catalogue** (nine styles). It is built by
 the same commands with `--gender women`; see [Women's catalogue](#womens-catalogue).
 The header **Men / Women** switch flips the page between the two.
 
-**Current catalogues** (after the size trim, diversity cap and the three
-duplicate trims, see [Trimming](#trimming-sizes-variety-and-duplicates)):
+**Current catalogues: clothes only** (after the size trim, diversity cap, the
+three duplicate trims and the clothes-only cut of 2026-12-12, see
+[Trimming](#trimming-sizes-variety-and-duplicates)):
 
-| | Clothes | Footwear | Accessories | Total | Report |
+| | Topwear | Bottomwear | Full body | Total | Report |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Men | 4,726 | 446 | 958 | **6,130** | [`catalogue_report.md`](catalogue_report.md) |
-| Women | 7,220 | 1,102 | 3,254 | **11,576** | [`catalogue_report_women.md`](catalogue_report_women.md) |
+| Men | 1,769 | 593 | 413 | **2,775** | [`catalogue_report.md`](catalogue_report.md) |
+| Women | 1,956 | 984 | 1,349 | **4,289** | [`catalogue_report_women.md`](catalogue_report_women.md) |
+
+Footwear and accessories were removed from both catalogues on 2026-12-12. The
+build still collects them, and the sections below that describe them apply to
+the catalogues as built. **The outfit recommender needs footwear, so it
+currently builds no outfits** (see [Outfit recommender](#outfit-recommender)).
 
 As first built, the men's catalogue held 17,445 items (13,957 garments, chosen
 from a men's pool of 72,330) and the women's 32,882 (13,614 garments).
@@ -45,6 +51,7 @@ sites.json ─▶ fetch     public Shopify feeds of 41 sites (+ men's collection
            ─▶ lookalike     same garment from another brand (same 8 parameters + sub-type)
            ─▶ text_dedupe   near-identical title + parameters (bge-m3 vectors, ≥ 0.94, same colour)
            ─▶ image_dedupe  same main photo + same text (DINOv2 + pixel colours)
+           ─▶ diversity_cap --cap 4 --only clothes --drop-others   clothes only, ≤ 4 per group
            ─▶ serve     http://localhost:8000 (this computer only)
                         web/recommend.js  outfits from outfit_styling_rules.md
 ```
@@ -62,10 +69,11 @@ python -m pipeline.diversity_cap            # at most 10 per style × category �
 python -m pipeline.lookalike --apply        # same garment from another brand
 .venv-gpu/Scripts/python -m pipeline.text_dedupe --apply           # needs the GPU environment
 .venv-gpu/Scripts/python -m pipeline.image_dedupe --fetch --apply  # downloads main photos first
+python -m pipeline.diversity_cap --cap 4 --only topwear,bottomwear,fullbody --drop-others --backup data/backup_before_cap4
 python -m pipeline.run serve                # open http://localhost:8000
 ```
 
-A rebuild brings back every item the trims removed, so run the six trim steps
+A rebuild brings back every item the trims removed, so run the seven trim steps
 again, in this order, after any `build` or `scrape`. Each takes `--gender men`,
 `--gender women` or `both` (the default). For `size_trim` and `diversity_cap`,
 `--dry-run` prints the counts without changing anything; the three duplicate
@@ -238,7 +246,7 @@ the data, not photos: an unusual cut is shown as its closest template.
 
 ## Trimming: sizes, variety and duplicates
 
-Six steps run on the built catalogue databases (they never touch the raw feeds
+Seven steps run on the built catalogue databases (they never touch the raw feeds
 in `data/raw/` and `data/raw_women/`):
 
 1. **Size trim** (`pipeline/size_trim.py`). Items whose detail-panel parameters
@@ -286,6 +294,13 @@ files are kept.
    ignored. Main photos are cached at 256 px in `data/image_cache/`; `--fetch`
    downloads missing ones. Looser rules (similar text + similar photo) were
    tried and rejected: they merged different designs from one photo shoot.
+6. **Clothes-only cut** (`pipeline/diversity_cap.py` again, 2026-12-12). The
+   diversity cap rerun with `--cap 4 --only topwear,bottomwear,fullbody
+   --drop-others`: clothes are capped at 4 per style × category × colour (still
+   at most 3 of one kind, in-stock first), and every footwear and accessory item
+   is deleted. `--only` alone (without `--drop-others`) would cap the listed
+   departments and leave the rest untouched. Backup: `data/backup_before_cap4/`
+   (`--backup`). It was approved from a side-by-side localhost preview.
 
 | Step | Men | Women |
 | --- | ---: | ---: |
@@ -295,7 +310,8 @@ files are kept.
 | Diversity cap | 6,525 | 11,814 |
 | Look-alike trim | 6,285 | 11,666 |
 | Text-vector trim | 6,131 | 11,576 |
-| Exact-photo trim | **6,130** | **11,576** |
+| Exact-photo trim | 6,130 | 11,576 |
+| Clothes-only cut (cap 4, no footwear or accessories) | **2,775** | **4,289** |
 
 ## Frontend
 
@@ -350,7 +366,12 @@ in the browser (nothing leaves the computer):
    accessory item at most three times. Pieces whose title contradicts their
    category (a "Handkerchief" filed as shoes) are never suggested.
 
-Finding every outfit takes 0.4 to 35 s (men: about 1,100 with no filter, women: about 3,100); the first ones show at once, and a "Complete the look" about
+**Current state (2026-12-12):** every template needs footwear, and the
+catalogues no longer hold any, so the Outfits tab and "Complete the look" find
+nothing and `node tests/test_recommend.js` fails its "every style gets outfits"
+check. Making footwear optional (clothes-only outfits) would restore them.
+
+Finding every outfit took 0.4 to 35 s (men: about 1,100 with no filter, women: about 3,100); the first ones show at once, and a "Complete the look" about
 0.05 s. An empty result means the choice contradicts the rules (for example an
 Indian outfit in streetwear, or gym wear for a wedding).
 
@@ -365,16 +386,17 @@ New categories: `kurta`, `kurta_set`, `sherwani`, `ethnic_jacket`, `pyjama` and
 
 ## Tests
 
-`python -m pytest tests` runs 270 offline tests (115 of them women's, in
+`python -m pytest tests` runs 275 offline tests (115 of them women's, in
 `tests/test_style_women.py`), and `node tests/test_recommend.js` runs the 6
-recommender tests. They cover:
+recommender tests (5 pass; the real-catalogue outfit check fails while the
+catalogues hold no footwear). They cover:
 
 - all 20 cases in taxonomy §9;
 - determinism, the three-tag cap, half-weight description scoring and every
   conflict rule;
 - the men's scope, dedupe and balancing;
 - sketch rendering;
-- the three duplicate trims (with fake embedders, so no models are needed);
+- the diversity cap and the three duplicate trims (with fake embedders, so no models are needed);
 - an end-to-end `scrape` (fetch + build) against local mock stores;
 - the recommender's must-match rules, size matching, scoring, outfit building,
   the mis-label guard, and outfits for every style in both real catalogues.
