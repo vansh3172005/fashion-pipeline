@@ -6,6 +6,10 @@ Reads the local run logs (data/vertex_log*.csv, kept off GitHub) and the by-eye 
 (config/vertex_review_verdicts.json), and writes:
   web/pictures.html          the page (linked from the site header as "AI pictures")
   web/pictures/<run>/*.jpg   small JPEG copies of only the pictures the page shows
+Each generated picture has an (i) button that shows the exact prompt it was made with. The
+logs do not store prompts, so they are rebuilt from the prompt file of the run's version
+(json1: config/men_topwear.json, json2: config/archive/men_topwear_v2_rolled_back.json) with
+the same code the generator uses; rebuilt prompts match the saved --plan output word for word.
 No API call is made.
 """
 from __future__ import annotations
@@ -13,6 +17,7 @@ from __future__ import annotations
 import csv
 import html
 import json
+import re
 from pathlib import Path
 
 from PIL import Image
@@ -30,6 +35,44 @@ RUNS = {
     "pro_v2": ("vertex_log_pro_v2.csv", "vertex_raw_pro_v2", None),
 }
 PRICE = {"nb": 3.3, "pro": 11.8}
+MODEL = {"nb": "gemini-2.5-flash-image (Nano Banana)", "pro": "gemini-3-pro-image (Nano Banana Pro)"}
+SPECS = {"json1": ROOT / "config" / "men_topwear.json",
+         "json2": ROOT / "config" / "archive" / "men_topwear_v2_rolled_back.json"}
+VERSION_NAME = {"json1": "prompt v1 (in use)", "json2": "tuned prompt v2 (rolled back)"}
+PROMPTS: list[str] = []   # unique prompt texts, shown by index
+_PROMPT_IDX: dict[str, int] = {}
+
+
+def prompt_info(run, rid, item):
+    """The prompt the shown picture was made with, as (index into PROMPTS, short meta line)."""
+    import pipeline.vertex_shots as vs
+    rows = [r for i, r in read_log_all(RUNS[run][0]) if i == rid]
+    gen = [r for r in rows if (r.get("prompt_version") or "").startswith("json")]
+    if not gen:
+        return None
+    g = gen[-1]
+    attempt = int(g.get("attempts") or 1)
+    local = [r for r in rows if r.get("prompt_version") == "local"]
+    if local:  # finished on this PC from an earlier attempt after a false alarm
+        m = re.search(r"attempt (\d)", local[-1].get("checks") or "")
+        attempt = int(m.group(1)) if m else attempt
+    ver = g["prompt_version"]
+    vs._SPEC = json.loads(SPECS[ver].read_text(encoding="utf-8"))
+    it = dict(item, _cat="men")
+    sfx = split(rid)[3]
+    shot = next((sh for sh in vs.plan_shots(it) if sh["suffix"] == sfx), None)
+    if shot is None:
+        return None
+    n = int(g.get("photos_sent") or 3)
+    reason = "<the check the first picture failed; not logged>" if attempt > 1 else None
+    text = vs.build_prompt_json(it, n, shot, reason)
+    vs._SPEC = None
+    if text not in _PROMPT_IDX:
+        _PROMPT_IDX[text] = len(PROMPTS)
+        PROMPTS.append(text)
+    meta = (f"{MODEL['pro' if run.startswith('pro') else 'nb']} · {VERSION_NAME[ver]} · "
+            f"{n} shop photo{'s' if n != 1 else ''} sent · attempt {attempt}")
+    return _PROMPT_IDX[text], meta
 
 
 def read_log(name):
@@ -78,7 +121,7 @@ def picture(run, rid, logs):
     return f"pictures/{run}/{dst.name}", ok
 
 
-def fig(src, caption, verdict=None, failed=False):
+def fig(src, caption, verdict=None, failed=False, prompt=None):
     cls = "" if verdict in (None, "ok") else " bad"
     badge = ""
     if verdict and verdict != "ok":
@@ -89,7 +132,11 @@ def fig(src, caption, verdict=None, failed=False):
         badge += '<span class="v note">automatic check flagged it</span>'
     img = (f'<img loading="lazy" src="{html.escape(src)}" alt="">' if src
            else '<div class="none">no picture</div>')
-    return f'<figure class="{cls.strip()}">{img}<figcaption>{caption}{badge}</figcaption></figure>'
+    info = ""
+    if src and prompt:
+        info = (f'<button class="info" type="button" data-p="{prompt[0]}" data-m="{html.escape(prompt[1])}" '
+                f'aria-label="Show the prompt for this picture" title="Show prompt">i</button>')
+    return f'<figure class="{cls.strip()}">{info}{img}<figcaption>{caption}{badge}</figcaption></figure>'
 
 
 def shop_fig(it):
@@ -136,8 +183,8 @@ def main():
         sec1.append(
             f'<div class="row"><div class="cap"><b>{html.escape(it["title"])}</b>'
             f'<span>{html.escape(it["site"])} · {view_name(rid)}</span></div><div class="pics">'
-            f'{shop_fig(it)}{fig(nb_src, "Nano Banana", "ok")}'
-            f'{fig(pro_src, "Nano Banana Pro", note if major else "ok", failed=not pro_ok)}'
+            f'{shop_fig(it)}{fig(nb_src, "Nano Banana", "ok", prompt=prompt_info("nb", rid, it))}'
+            f'{fig(pro_src, "Nano Banana Pro", note if major else "ok", failed=not pro_ok, prompt=prompt_info("pro", rid, it))}'
             + (f'<p class="minor">{html.escape(note)}</p>' if note and not major else "") + "</div></div>")
 
     # ---- section 2: the 10 problem items, old vs new prompt x both models
@@ -154,12 +201,13 @@ def main():
         for (run, k) in cols:
             src, ok = picture(run, rid, logs)
             score[k] += vs[k] == "ok"
-            figs.append(fig(src, pv["columns"][k], vs[k], failed=not ok))
+            figs.append(fig(src, pv["columns"][k], vs[k], failed=not ok, prompt=prompt_info(run, rid, it)))
         sec2.append(f'<div class="row"><div class="cap"><b>{html.escape(it["title"])}</b>'
                     f'<span>{html.escape(it["site"])} · {view_name(rid)}</span></div>'
                     f'<div class="pics">{shop_fig(it)}{"".join(figs)}</div></div>')
     n2 = len(sec2)
     n1 = len(sample)
+    prompts_json = json.dumps(PROMPTS, ensure_ascii=False).replace("</", "<\\/")
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI product pictures · Vertex AI pilot</title>
@@ -174,7 +222,13 @@ header a{{color:#2a6fd6;text-decoration:none}}header h1{{font-size:18px;margin:0
 p.lead{{color:var(--mute);max-width:900px}}table{{border-collapse:collapse;background:var(--card);margin:8px 0}}td,th{{border:1px solid var(--line);padding:6px 10px;text-align:left}}
 .row{{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}}
 .cap{{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;margin-bottom:6px}}.cap span{{color:var(--mute);font-size:12px}}
-.pics{{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}}figure{{margin:0;width:200px}}
+.pics{{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}}figure{{margin:0;width:200px;position:relative}}
+button.info{{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:#fffffff2;color:var(--ink);font:italic 600 13px/22px Georgia,serif;cursor:pointer;padding:0;box-shadow:0 1px 2px rgba(0,0,0,.15)}}
+button.info:hover,button.info:focus-visible{{background:var(--ink);color:#fff;outline:none}}
+dialog#pd{{max-width:760px;width:92vw;border:1px solid var(--line);border-radius:12px;padding:0;color:var(--ink)}}
+dialog#pd::backdrop{{background:rgba(0,0,0,.35)}}#pd .hd{{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}}
+#pd .hd b{{flex:1}}#pd .hd button{{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px;cursor:pointer}}
+#pd .meta{{padding:8px 16px 0;color:var(--mute);font-size:12px}}#pd pre{{margin:0;padding:12px 16px 16px;white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;max-height:65vh;overflow:auto}}
 figure img,.none{{width:200px;height:200px;object-fit:contain;background:#f2f1ed;border:1px solid var(--line);border-radius:8px;display:block}}
 .none{{display:flex;align-items:center;justify-content:center;color:var(--mute)}}figure.bad img{{outline:2px solid var(--bad);outline-offset:-2px}}
 figcaption{{font-size:12px;color:var(--mute);margin-top:4px}}figcaption a{{color:#2a6fd6}}
@@ -211,9 +265,28 @@ variants. Each was redone with both models, with the original prompt and with a 
 one picture per piece (kurta, jacket, bottom).</li>
 <li>Free checks on the owner's PC after every picture (garment found, nothing below the hem, no face); one paid retry at most.</li>
 <li>The face check sometimes mistakes busy prints for a face; such pictures are marked “automatic check flagged it”.</li>
+<li>The <b>i</b> button on each AI picture shows the exact prompt it was made with, plus the model, prompt version,
+number of shop photos sent and the attempt. A second attempt adds one line naming the failed check.</li>
 <li>The tuned prompt helped Nano Banana but made a few new mistakes, so the original prompt is back in use.</li>
 </ul>
-</main></body></html>"""
+</main>
+<dialog id="pd" aria-labelledby="pdt"><div class="hd"><b id="pdt">Prompt sent with this picture</b>
+<button type="button" id="pdc">Copy</button><button type="button" id="pdx" aria-label="Close">Close</button></div>
+<div class="meta" id="pdm"></div><pre id="pdp"></pre></dialog>
+<script id="prompts" type="application/json">{prompts_json}</script>
+<script>
+const P = JSON.parse(document.getElementById("prompts").textContent), d = document.getElementById("pd");
+document.addEventListener("click", e => {{
+  const b = e.target.closest("button.info");
+  if (b) {{ document.getElementById("pdp").textContent = P[+b.dataset.p];
+           document.getElementById("pdm").textContent = b.dataset.m; d.showModal(); }}
+}});
+document.getElementById("pdx").onclick = () => d.close();
+d.addEventListener("click", e => {{ if (e.target === d) d.close(); }});
+document.getElementById("pdc").onclick = e => navigator.clipboard.writeText(document.getElementById("pdp").textContent)
+  .then(() => {{ e.target.textContent = "Copied"; setTimeout(() => e.target.textContent = "Copy", 1200); }});
+</script>
+</body></html>"""
     (WEB / "pictures.html").write_text(page, encoding="utf-8")
     files = sum(1 for _ in OUT.rglob("*.jpg"))
     size = sum(p.stat().st_size for p in OUT.rglob("*.jpg")) / 1e6

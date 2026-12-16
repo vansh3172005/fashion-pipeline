@@ -48,6 +48,12 @@ given.
 
 After a run, `python -m pipeline.vertex_page` rebuilds the results page from the
 run logs and `config/vertex_review_verdicts.json`. This makes no API call.
+On the page, the **i** button on each AI picture shows the exact prompt it was
+made with, with the model, prompt version, photos sent and attempt. The logs
+don't store prompts, so the builder rebuilds them from the prompt file of that
+run's version (v1: `config/men_topwear.json`; the rolled-back v2:
+`config/archive/men_topwear_v2_rolled_back.json`). All 162 rebuilt prompts
+matched the saved `--plan` output word for word.
 
 **Setup (once, done by the owner):**
 
