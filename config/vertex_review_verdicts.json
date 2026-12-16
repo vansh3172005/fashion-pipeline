@@ -1,0 +1,39 @@
+{
+  "about": "By-eye verdicts from the owner's review sessions (2026-12-16). Every picture was compared with the shop photos. Used by pipeline/vertex_page.py to label pictures on web/pictures.html. 'ok' = usable as it is; anything else is the problem seen.",
+  "sample_pro_notes": {
+    "houseofrare:7111537786951": "Pro drew the BACK (with its big print) instead of the front",
+    "fugazee:6954692345943": "Pro lost the grey contrast sleeves",
+    "blackberrys:7783069548709": "Pro cut the waistcoat short and boxy",
+    "fuaark:10591189729583": "Pro made the tank cropped",
+    "chkokko:8693278146612": "Pro: slightly brighter navy (minor)",
+    "bonkerscorner:7815322304612": "Pro: drawstrings missing (minor)"
+  },
+  "sample_face_false_alarms": [
+    "The face check rejected a few printed garments (floral, tie-dye, printed tank) although no person is in the picture; those pictures are fine."
+  ],
+  "problem_items": {
+    "columns": ["Nano Banana · old prompt", "Pro · old prompt", "Nano Banana · new prompt", "Pro · new prompt"],
+    "rows": {
+      "canvasandweaves:9394731647205":       ["kept the co-ord trousers", "ok", "ok", "ok"],
+      "jadeblue:9910454812978#bottom":       ["ok", "ok", "ok", "ok"],
+      "jadeblue:9910454812978#jacket":       ["whole man in picture", "ok", "ok", "ok"],
+      "kisah:8891596177560#bottom":          ["ok", "ok", "ok", "ok"],
+      "kisah:8891596177560#jacket":          ["ok", "ok", "ok", "ok"],
+      "kisah:8891596177560#kurta":           ["jacket still worn over the kurta", "ok", "ok", "ok"],
+      "nobero:8613362270374":                ["wrong colour (sky blue)", "wrong colour (sky blue)", "ok", "ok"],
+      "sanwara:7707289223229#bottom":        ["ok", "ok", "trousers turned green", "ok"],
+      "sanwara:7707289223229#jacket":        ["sleeves added", "sleeves added", "sleeves added", "ok"],
+      "sanwara:7707289223229#kurta":         ["ok", "ok", "kurta took the jacket's print", "ok"],
+      "snitch:8763517075618":                ["back print copied onto the front", "ok", "ok", "ok"],
+      "snitch:8763517075618#back":           ["white mannequin visible", "ok", "white mannequin visible", "ok"],
+      "sojanya:9345154842920#bottom":        ["ok", "ok", "ok", "ok"],
+      "sojanya:9345154842920#jacket":        ["whole man in picture", "ok", "kurta sleeves kept on the jacket", "ok"],
+      "sojanya:9345154842920#kurta":         ["whole man in picture", "ok", "man still in picture", "ok"],
+      "styleunion:10123155964153":           ["head in picture", "ok", "ok", "ok"],
+      "thebearhouse:15436792955131":         ["ok", "ok", "ok", "ok"],
+      "thebearhouse:15436792955131#back":    ["back of the head visible", "ok", "ok", "ok"],
+      "wrogn:10330310476077":                ["ok", "ok", "ok", "ok"],
+      "wrogn:10330310476077#back":           ["back of the head visible", "ok", "ok", "print redrawn in a different style"]
+    }
+  }
+}

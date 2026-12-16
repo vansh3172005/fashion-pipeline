@@ -19,3 +19,9 @@ share/style-catalogue-api/data/
 share/style-catalogue-api/static/
 share/style-catalogue-api/web/
 share/*.zip
+# Vertex AI picture work: full-size working files stay local; web/pictures/ holds the small copies the site shows
+web/raw*/
+web/vertex_shots*/
+web/vertex_flash_dropped/
+web/vertex_review*.html
+web/vertex_compare.html
