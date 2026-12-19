@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Document | SRS.md |
-| Version | 3.5 (Vertex AI product-picture pilot and its results page; 3.4: clothes-only catalogues: footwear and accessories removed, clothes capped at 4; 3.3 added the three duplicate trims: look-alike, text vectors, exact photo; 3.2 added the size trim, diversity cap, grouping, outfit recommender and the new analytics; 3.1 added the women's catalogue) |
-| Date | 2026-12-16 |
+| Version | 3.6 (women's topwear prompt file, parallel picture runs, prompt button; 3.5: Vertex AI product-picture pilot and its results page; 3.4: clothes-only catalogues: footwear and accessories removed, clothes capped at 4; 3.3 added the three duplicate trims: look-alike, text vectors, exact photo; 3.2 added the size trim, diversity cap, grouping, outfit recommender and the new analytics; 3.1 added the women's catalogue) |
+| Date | 2026-12-19 |
 | Author | Vansh (requirements), drafted with Claude |
 | Status | Implemented. Current catalogues after the trims: clothes only, men 2,775 items (`catalogue_report.md`), women 4,289 items (`catalogue_report_women.md`). As built: men 13,957 garments, women 13,614 garments. |
 
@@ -176,10 +176,12 @@ small samples.
 | ID | Priority | Requirement |
 | --- | --- | --- |
 | FR-PIC-1 | MUST | `pipeline/vertex_shots.py` SHALL make one studio picture per garment view from up to 3 shop photos and one prompt (Vertex AI, project `ootfits-prod-jod`; default `gemini-2.5-flash-image` in us-central1, `--pro` uses `gemini-3-pro-image` at `global`). The picture SHALL be cut out and placed on #F2F1ED on this PC. |
-| FR-PIC-2 | MUST | Prompts SHALL come from `config/men_topwear.json`: shared rules, one block per category and sub-type lines. Back-printed garments SHALL get a front and a back picture. Ethnic sets whose title names several pieces SHALL get one picture per piece. |
+| FR-PIC-2 | MUST | Prompts SHALL come from `config/<gender>_<department>.json` (men's topwear, and women's topwear for the categories in its `scope.categories`): shared rules, one block per category and sub-type lines. Back-printed garments SHALL get a front and a back picture. Ethnic sets whose title names several pieces SHALL get one picture per piece. |
 | FR-PIC-3 | MUST | Free local checks (garment found, nothing below the hem, no face) SHALL run after each picture. A failed picture SHALL be retried at most once. Finished pictures SHALL NOT be sent again without `--force`. `--plan` SHALL print the prompts and the cost without calling the API. |
 | FR-PIC-4 | MUST | API runs SHALL happen only when the owner asks, after the cost has been quoted. No credential SHALL be stored in the repo. |
 | FR-PIC-5 | MUST | `pipeline/vertex_page.py` SHALL build `web/pictures.html`, linked from the site header. The page SHALL compare the shop photo, Nano Banana and Pro for each item, with the verdicts from `config/vertex_review_verdicts.json`. It SHALL use resized copies in `web/pictures/`; full-size and raw pictures SHALL stay out of git. |
+| FR-PIC-6 | MUST | Each picture SHALL be logged as soon as it is done. A dropped connection or a 429/5xx answer SHALL be retried without counting as a new attempt. `--workers N` SHALL make N pictures in parallel within one process. |
+| FR-PIC-7 | MUST | Every AI picture on `web/pictures.html` SHALL have an **i** button that shows the exact prompt it was made with, rebuilt from its run's prompt file, with the model, prompt version, photos sent and attempt. |
 
 ## 3. Non-functional requirements
 
@@ -240,7 +242,7 @@ small samples.
 - **Recommender:** outfits rely on the extracted tags; a misread colour or a
   mislabelled item can still enter an outfit. Men's ethnic footwear is thin (2
   items), so men's kurta outfits often use sandals or loafers.
-- **AI pictures are a pilot:** only a men's topwear sample has pictures. The
+- **AI pictures are a pilot:** only samples of men's and women's topwear have pictures. The
   catalogue still shows sketches. The models can change a print, the text or
   a small detail, so every picture needs a check by eye. The face check
   sometimes mistakes busy prints for faces.

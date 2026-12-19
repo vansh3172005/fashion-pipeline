@@ -12,28 +12,288 @@
     "The face check rejected a few printed garments (floral, tie-dye, printed tank) although no person is in the picture; those pictures are fine."
   ],
   "problem_items": {
-    "columns": ["Nano Banana · old prompt", "Pro · old prompt", "Nano Banana · new prompt", "Pro · new prompt"],
+    "columns": [
+      "Nano Banana · old prompt",
+      "Pro · old prompt",
+      "Nano Banana · new prompt",
+      "Pro · new prompt"
+    ],
     "rows": {
-      "canvasandweaves:9394731647205":       ["kept the co-ord trousers", "ok", "ok", "ok"],
-      "jadeblue:9910454812978#bottom":       ["ok", "ok", "ok", "ok"],
-      "jadeblue:9910454812978#jacket":       ["whole man in picture", "ok", "ok", "ok"],
-      "kisah:8891596177560#bottom":          ["ok", "ok", "ok", "ok"],
-      "kisah:8891596177560#jacket":          ["ok", "ok", "ok", "ok"],
-      "kisah:8891596177560#kurta":           ["jacket still worn over the kurta", "ok", "ok", "ok"],
-      "nobero:8613362270374":                ["wrong colour (sky blue)", "wrong colour (sky blue)", "ok", "ok"],
-      "sanwara:7707289223229#bottom":        ["ok", "ok", "trousers turned green", "ok"],
-      "sanwara:7707289223229#jacket":        ["sleeves added", "sleeves added", "sleeves added", "ok"],
-      "sanwara:7707289223229#kurta":         ["ok", "ok", "kurta took the jacket's print", "ok"],
-      "snitch:8763517075618":                ["back print copied onto the front", "ok", "ok", "ok"],
-      "snitch:8763517075618#back":           ["white mannequin visible", "ok", "white mannequin visible", "ok"],
-      "sojanya:9345154842920#bottom":        ["ok", "ok", "ok", "ok"],
-      "sojanya:9345154842920#jacket":        ["whole man in picture", "ok", "kurta sleeves kept on the jacket", "ok"],
-      "sojanya:9345154842920#kurta":         ["whole man in picture", "ok", "man still in picture", "ok"],
-      "styleunion:10123155964153":           ["head in picture", "ok", "ok", "ok"],
-      "thebearhouse:15436792955131":         ["ok", "ok", "ok", "ok"],
-      "thebearhouse:15436792955131#back":    ["back of the head visible", "ok", "ok", "ok"],
-      "wrogn:10330310476077":                ["ok", "ok", "ok", "ok"],
-      "wrogn:10330310476077#back":           ["back of the head visible", "ok", "ok", "print redrawn in a different style"]
+      "canvasandweaves:9394731647205": [
+        "kept the co-ord trousers",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "jadeblue:9910454812978#bottom": [
+        "ok",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "jadeblue:9910454812978#jacket": [
+        "whole man in picture",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "kisah:8891596177560#bottom": [
+        "ok",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "kisah:8891596177560#jacket": [
+        "ok",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "kisah:8891596177560#kurta": [
+        "jacket still worn over the kurta",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "nobero:8613362270374": [
+        "wrong colour (sky blue)",
+        "wrong colour (sky blue)",
+        "ok",
+        "ok"
+      ],
+      "sanwara:7707289223229#bottom": [
+        "ok",
+        "ok",
+        "trousers turned green",
+        "ok"
+      ],
+      "sanwara:7707289223229#jacket": [
+        "sleeves added",
+        "sleeves added",
+        "sleeves added",
+        "ok"
+      ],
+      "sanwara:7707289223229#kurta": [
+        "ok",
+        "ok",
+        "kurta took the jacket's print",
+        "ok"
+      ],
+      "snitch:8763517075618": [
+        "back print copied onto the front",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "snitch:8763517075618#back": [
+        "white mannequin visible",
+        "ok",
+        "white mannequin visible",
+        "ok"
+      ],
+      "sojanya:9345154842920#bottom": [
+        "ok",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "sojanya:9345154842920#jacket": [
+        "whole man in picture",
+        "ok",
+        "kurta sleeves kept on the jacket",
+        "ok"
+      ],
+      "sojanya:9345154842920#kurta": [
+        "whole man in picture",
+        "ok",
+        "man still in picture",
+        "ok"
+      ],
+      "styleunion:10123155964153": [
+        "head in picture",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "thebearhouse:15436792955131": [
+        "ok",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "thebearhouse:15436792955131#back": [
+        "back of the head visible",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "wrogn:10330310476077": [
+        "ok",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "wrogn:10330310476077#back": [
+        "back of the head visible",
+        "ok",
+        "ok",
+        "print redrawn in a different style"
+      ]
     }
-  }
+  },
+  "women_w1": {
+    "chidiyaa:8195832971485": [
+      "ok",
+      "ok"
+    ],
+    "chidiyaa:8195832971485#back": [
+      "dress form and neck stand visible",
+      "added sleeves to a sleeveless blouse"
+    ],
+    "okhai:10476356960449": [
+      "ok",
+      "ok"
+    ],
+    "tilfi:9256307490978": [
+      "dress form and neck stand visible",
+      "ok"
+    ],
+    "tjori:7797663989982": [
+      "ok",
+      "ok"
+    ],
+    "tjori:7797663989982#back": [
+      "dress form visible",
+      "ok"
+    ],
+    "weaverstory:6708952826007": [
+      "ok",
+      "ok"
+    ],
+    "kharakapas:9836463030569": [
+      "ok",
+      "ok"
+    ],
+    "lakshita:8915729449204": [
+      "ok",
+      "ok"
+    ],
+    "okhai:7408215883969": [
+      "dress form and stand visible",
+      "ok"
+    ],
+    "stylestone:7852070797492": [
+      "person still in the picture",
+      "ok"
+    ],
+    "westside:8180394983477": [
+      "ok",
+      "ok"
+    ],
+    "aisharao:15458266284084": [
+      "cut short; neckline reshaped",
+      "embroidered bodice simplified"
+    ],
+    "janasya:8423938359466": [
+      "ok",
+      "ok"
+    ],
+    "rustorange:10045094494498": [
+      "person still in the picture",
+      "cut down to a crop top"
+    ],
+    "rustorange:10045094494498#back": [
+      "person seen from behind",
+      "ok"
+    ],
+    "shopmulmul:8049649844275#bottom": [
+      "ok",
+      "ok"
+    ],
+    "shopmulmul:8049649844275#kurta": [
+      "ok",
+      "ok"
+    ],
+    "weaverstory:7603939672321#bottom": [
+      "ok",
+      "ok"
+    ],
+    "weaverstory:7603939672321#dupatta": [
+      "ok",
+      "ok"
+    ],
+    "weaverstory:7603939672321#kurta": [
+      "ok",
+      "ok"
+    ],
+    "cottonworld:9468626043111": [
+      "ok",
+      "ok"
+    ],
+    "kazo:7682040430835": [
+      "ok",
+      "ok"
+    ],
+    "littleboxindia:9613677003039": [
+      "ok",
+      "ok"
+    ],
+    "rareism:8136785035403": [
+      "ok",
+      "ok"
+    ],
+    "thelabellife:8236285100167": [
+      "ok",
+      "ok"
+    ],
+    "berrylush:6938666532929": [
+      "ok",
+      "ok"
+    ],
+    "littleboxindia:8740047028511": [
+      "corset seams turned into smocking",
+      "ok"
+    ],
+    "rareism:7581377724555": [
+      "ok",
+      "ok"
+    ],
+    "tjori:7798251421918": [
+      "no image (model refused)",
+      "ok"
+    ],
+    "tjori:7798251421918#back": [
+      "no image (model refused)",
+      "ok"
+    ],
+    "westside:8229660753973": [
+      "ok",
+      "ok"
+    ],
+    "bonkerscorner:14940863988076": [
+      "ok",
+      "ok"
+    ],
+    "cottonworld:9468626501863": [
+      "ok",
+      "ok"
+    ],
+    "kazo:7835945042163": [
+      "ok",
+      "front artwork redrawn"
+    ],
+    "kazo:7835945042163#back": [
+      "back print missing (plain back)",
+      "ok"
+    ],
+    "kicaactive:9575674904835": [
+      "ok",
+      "ok"
+    ],
+    "rareism:7249919836299": [
+      "ok",
+      "monogram print scrambled"
+    ]
+  },
+  "women_w1_about": "By-eye verdicts for the women's topwear sample (prompt w1): [tuned Nano Banana, Pro on the same prompt]. 2026-12-19."
 }

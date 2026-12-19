@@ -1,0 +1,497 @@
+{
+  "schema_version": 1,
+  "version_label": "w1",
+  "about": "Picture rules for WOMEN'S TOPWEAR, read by pipeline/vertex_shots.py. Same structure as men_topwear.json: one entry per catalogue category with its presentation block and sub-types (a sub-type's line is added when its words appear in the title or sub-type tags). Covers six categories for now (scope.categories); the other women's categories keep the older built-in prompt. Tuned for Nano Banana (gemini-2.5-flash-image) to come closer to Nano Banana Pro.",
+  "changes": [
+    "w1 (2026-12-19): built on men's v1, the prompt in use. Added from the men's tuned v2 only the rules that fixed Nano Banana without new mistakes: find-the-product steps, colour from photo 1 when colour variants show, exact length and fit, no co-ord pieces, back view without head or mannequin, back design kept off the front.",
+    "New in w1: (1) the product title is given to identify the product (never drawn); (2) a part hidden in every photo is continued plainly in the product's own colour, never borrowing colour or print from another piece (the cause of v2's 'kurta took the jacket's print' and 'trousers turned green'); (3) a flat-lay fallback when the body cannot be removed cleanly; (4) sharper input photos, 1024 px instead of 768.",
+    "Women-specific: blocks and sub-types for tops, shirts, t-shirts, kurtas, jackets and saree blouses; blouse and top back designs (dori, tie-up, cut-out, deep back) get a back picture like back prints; kurta sets get one picture per piece (kurta, bottom, dupatta, jacket or shrug)."
+  ],
+  "scope": {
+    "gender": "women",
+    "department": "topwear",
+    "categories": [
+      "top",
+      "shirt",
+      "tshirt",
+      "kurta",
+      "jacket",
+      "blouse"
+    ]
+  },
+  "model": {
+    "project": "ootfits-prod-jod",
+    "location": "us-central1",
+    "name": "gemini-2.5-flash-image",
+    "temperature": 0.4,
+    "aspect_ratio": "1:1",
+    "photo_size": 1024,
+    "max_photos": 3,
+    "max_attempts_per_picture": 2
+  },
+  "prompt": {
+    "intro": [
+      "You are a fashion catalogue retoucher. You turn shop photos into one clean studio product photo.",
+      "",
+      "INPUT: {n} photo(s) from one shop listing. Photo 1 is the main view; the others show the same product from other angles or close up. A model may be wearing it together with other clothes, jewellery and shoes.",
+      "",
+      "PRODUCT TITLE (only to identify the product; never write it on the picture): \"{title}\"",
+      "",
+      "WORK IN THIS ORDER:",
+      "1. Find the product: the {cat} named in the title. Everything else the model wears or holds is NOT the product, even when it has the same colour, fabric or print (for example the matching trousers of a co-ord set).",
+      "2. Study the product in every photo: colour and shade, fabric, print and its scale, embroidery, closures, neckline, sleeves, length and fit.",
+      "3. Draw ONLY the product, exactly as sold, following the rules below.",
+      "",
+      "TASK: Produce ONE studio product photo of exactly this {cat}, alone."
+    ],
+    "fidelity": [
+      "It must be the SAME garment: identical colour and shade, fabric texture, print, pattern and its placement, embroidery, logos, text, buttons, zips, pockets, seams, trims, length and cut.",
+      "Copy prints, graphics, logos and text exactly as they appear, letter for letter, at the same size and position on the garment. Never invent words, letters or graphics. Do not redesign, simplify, add or remove any detail. If a detail is unclear, keep it plain rather than invent it.",
+      "Colour: if the photos show the product in more than one colour (colour variants), use the colour of the product in Photo 1 only. Keep the true shade: do not brighten, darken or shift it.",
+      "Length and fit: keep the exact length (cropped, waist, hip, thigh, knee, ankle) and the exact fit (fitted, regular, relaxed, oversized). Do not lengthen, shorten, slim or widen it.",
+      "Hidden parts: if a part of the product is covered in every photo (by hair, an arm, a jacket or a dupatta), continue the product's own visible fabric there, plainly. Never borrow a colour, print or embroidery from another garment or piece.",
+      "If the item details below disagree with the photos, follow the photos."
+    ],
+    "presentation": [
+      "{view}",
+      "{block}",
+      "{subtypes}",
+      "Camera straight on, no tilt or perspective. Garment upright and centred, symmetric, neatly shaped, filling about 80% of the image height, nothing cut off at the edges.",
+      "Show ONLY this {cat}. Leave out everything else the model wears or holds: no shoes, sandals or feet; no other clothing (no top, shirt, trousers, jeans, skirt, shorts, dupatta or jacket worn with it), even if it is in the same fabric or print as a matching set; no bag, belt, jewellery, hair clips or sunglasses unless they are part of this product.",
+      "Remove the person completely: no head, face, hair, neck, shoulders, skin, hands, arms, legs or any body part, and no skin showing through necklines, cut-outs or sheer fabric. Do not show a smaller person wearing it.",
+      "No visible mannequin, dress form, neck stand, hanger, clips or tags.",
+      "If the body cannot be removed cleanly, lay the garment flat on the background instead, front up, neatly arranged.",
+      "Exactly ONE garment in ONE view. Never add a second garment, a colour variant or a copy beside it.",
+      "Plain seamless off-white background, soft even studio lighting, a light natural shadow under the garment.",
+      "No other objects, props, accessories, labels, words or watermark on the background."
+    ],
+    "details": "ITEM DETAILS (hints): women's {cat}; {hints}.",
+    "hints": [
+      "pattern",
+      "fit",
+      "fabric",
+      "sleeve_length",
+      "neckline"
+    ],
+    "retry": "Previous attempt failed because: {reason}. Fix this while keeping every other rule.",
+    "output": "OUTPUT: one square photo."
+  },
+  "views": {
+    "front": "FRONT view.",
+    "back": "BACK view, as seen from directly behind: the back of the garment exactly as in the photos that show the back, with its back print, embroidery, cut-out, tie-up (dori, tassels) or deep neckline in the same size, shape, position and colours. The neckline is empty and seen from behind: no head, hair, neck, back or skin, and no mannequin. No front details (buttons, front neckline, front print) may show.",
+    "front_of_back_printed": "This garment has a design on its BACK (a print, embroidery, cut-out or tie-up). In this FRONT view, show the front only as the front-facing photos show it; the back design must NOT appear on the front."
+  },
+  "special_cases": {
+    "back_print": {
+      "about": "Garments with a print, embroidery or a design feature on the back get two pictures: front and back.",
+      "views": [
+        "front",
+        "back"
+      ],
+      "search_in": [
+        "title",
+        "description",
+        "tags"
+      ],
+      "patterns": [
+        "back[\\s-]*(print|printed|graphic|artwork|embroider\\w*)",
+        "print(ed)?\\s+(on|at)\\s+(the\\s+)?back",
+        "backprint",
+        "front\\s*(and|&)\\s*back\\s+(print|graphic|design)",
+        "backless",
+        "(deep|open|low|plunging)[\\s-]+back",
+        "back[\\s-]*(dori|tie|tie-?up|tassels?|cut[\\s-]?out|opening|keyhole|bow|lace[\\s-]?up)",
+        "(dori|tassels?|tie[\\s-]?up|keyhole|bow)\\s+(at|on|in)\\s+(the\\s+)?back",
+        "(dori|tassels?|tie[\\s-]?up|keyhole|bow|cut[\\s-]?out)[\\s-]+back\\b"
+      ]
+    },
+    "ethnic_set": {
+      "about": "A kurta sold as a set (the title names two or more pieces) gets one picture per piece.",
+      "applies_to": [
+        "kurta"
+      ],
+      "set_words": "\\bsets?\\b|\\bsuit\\b|\\bwith\\b|&|\\band\\b|,|\\+",
+      "min_pieces": 2,
+      "pieces": {
+        "kurta": {
+          "match": "kurtas?|kurtis?|kurtha|tunic|anarkali",
+          "category": "kurta",
+          "department": "topwear",
+          "name": "kurta"
+        },
+        "jacket": {
+          "match": "jacket|shrug|koti|cape|overlay|waistcoat",
+          "category": "jacket",
+          "department": "topwear",
+          "name": "jacket or shrug"
+        },
+        "bottom": {
+          "match": "pants?|palazzos?|trousers?|salwar|sharara|gharara|churidars?|leggings?|dhoti|skirt|pyjamas?|pajamas?|patiala|afghani",
+          "category": "ethnic_bottom",
+          "department": "bottomwear",
+          "name": "bottom (pants, palazzo, salwar, sharara, churidar or skirt)"
+        },
+        "dupatta": {
+          "match": "dupatta|stole|odhni",
+          "category": "dupatta",
+          "department": "accessories",
+          "name": "dupatta"
+        }
+      },
+      "piece_line": "This product is a SET of: {pieces}. Make the picture of the {piece} ONLY, exactly as it looks in the set. Leave out every other piece of the set completely.",
+      "piece_lines": {
+        "kurta": "Show the kurta alone, its full length to the hem and its own sleeves. Where the dupatta or jacket covers it, continue the kurta's own visible fabric plainly; never copy the dupatta's or jacket's colour, print or border onto it.",
+        "jacket": "Show the jacket or shrug alone, open or closed as sold. Only its own fabric shows; the kurta under it is left out.",
+        "bottom": "Show the bottom alone, from waistband to hem, in its own colour and print as seen at the legs. Palazzo and sharara keep their full flare; a churidar keeps its gathers at the ankle. No kurta hem over the waistband.",
+        "dupatta": "Show the dupatta alone, laid flat and neatly folded lengthwise so both borders, tassels and motifs show."
+      },
+      "match_note": "Piece words match at the start of a word only, so run-together titles like 'KurtaSet' still count.",
+      "implied_pieces": {
+        "suit": [
+          "bottom"
+        ]
+      },
+      "piece_subtypes": false
+    }
+  },
+  "piece_blocks": {
+    "ethnic_bottom": "Front view, as if on an invisible form, showing the real volume, flare, gathers or pleats from waist to hem. Keep the waistband, drawstring, border, lace and any print exactly.",
+    "dupatta": "Lay it flat, neatly folded lengthwise so its full width shows, with both borders, tassels and motifs visible exactly as sold."
+  },
+  "categories": {
+    "top": {
+      "label": "Top",
+      "block": "Ghost-mannequin shot: invisible body, natural 3-D shape, the inside back of the neck visible. Keep the neckline, straps, armholes, sleeves and hem shape exactly as in the photos.",
+      "subtypes": {
+        "crop": {
+          "match": "crop|cropped",
+          "line": "Cropped top: the hem ends above the waist exactly as sold; do not lengthen it."
+        },
+        "corset": {
+          "match": "corset|bustier",
+          "line": "Corset top: keep the boning seams, structured shape, lacing or hooks exactly."
+        },
+        "bodysuit": {
+          "match": "bodysuit",
+          "line": "Bodysuit: show the full piece including the brief bottom with its snap closure, laid out as sold."
+        },
+        "tube": {
+          "match": "tube|bandeau|strapless",
+          "line": "Strapless tube or bandeau top: no straps or sleeves; keep the straight or sweetheart top edge."
+        },
+        "halter": {
+          "match": "halter",
+          "line": "Halter neck: straps meeting behind the neck, shoulders bare; keep the tie or closure."
+        },
+        "off_shoulder": {
+          "match": "off[- ]?shoulder|bardot|cold[- ]?shoulder",
+          "line": "Off-shoulder or cold-shoulder neckline exactly as cut, with its elastic or ruffle edge; no shoulders or skin shown."
+        },
+        "one_shoulder": {
+          "match": "one[- ]?shoulder|asymmetric",
+          "line": "One-shoulder or asymmetric cut exactly as sold; keep which side has the strap."
+        },
+        "strappy": {
+          "match": "cami|camisole|strappy|spaghetti|tank|sleeveless",
+          "line": "Sleeveless with straps or armholes exactly as cut; never add sleeves."
+        },
+        "wrap_tie": {
+          "match": "wrap|tie[- ]?up|knot|tie front|front tie",
+          "line": "Keep the wrap overlap, front knot or tie and its bow exactly as sold."
+        },
+        "peplum": {
+          "match": "peplum",
+          "line": "Peplum: keep the flared frill at the waist with its full volume."
+        },
+        "ruffle": {
+          "match": "ruffle|frill|tiered|flounce",
+          "line": "Keep every ruffle, frill or tier with its volume and placement."
+        },
+        "volume_sleeve": {
+          "match": "puff|balloon|bishop|bell sleeve|flared sleeve|lantern",
+          "line": "Keep the sleeve volume (puff, balloon, bishop or bell) exactly; do not flatten it."
+        },
+        "smocked": {
+          "match": "smock|shirred|ruched",
+          "line": "Keep the smocking, shirring or ruching texture and where it sits."
+        },
+        "sheer": {
+          "match": "sheer|mesh|\\bnet\\b|organza|\\blace\\b",
+          "line": "Sheer or lace fabric: keep its see-through texture, but show only the off-white background through it, never skin."
+        },
+        "embellished": {
+          "match": "sequin|embellish|beaded|metallic|shimmer",
+          "line": "Keep the sequins, beads or shimmer exactly, with their pattern and density."
+        },
+        "tunic": {
+          "match": "tunic|longline",
+          "line": "Long top or tunic: keep its full length to the hem."
+        },
+        "oversized": {
+          "match": "oversized|over-sized|boxy|relaxed",
+          "line": "Relaxed or oversized cut: keep the width and dropped shoulders; do not slim it down."
+        },
+        "graphic": {
+          "match": "graphic|printed|print",
+          "line": "Keep the print's exact artwork, scale and position."
+        }
+      }
+    },
+    "shirt": {
+      "label": "Shirt",
+      "block": "Ghost-mannequin shot, buttoned as sold, collar spread neatly, placket straight. Sleeves as in the photos (long sleeves straight down, or rolled if the shop shows them rolled). Keep pockets, cuffs, hem shape and any print exactly.",
+      "subtypes": {
+        "oversized": {
+          "match": "oversized|over-sized|boyfriend|boxy|relaxed",
+          "line": "Oversized or boyfriend cut: dropped shoulders, wide body and longer length; do not slim it down."
+        },
+        "crop": {
+          "match": "crop|cropped",
+          "line": "Cropped shirt: the hem ends at or above the waist exactly as sold; do not lengthen it."
+        },
+        "tie_front": {
+          "match": "tie[- ]?up|tie front|front tie|knot",
+          "line": "Keep the front tie or knot at the hem exactly as sold."
+        },
+        "satin": {
+          "match": "satin|silk|modal",
+          "line": "Satin or silk: keep the soft sheen and fluid drape."
+        },
+        "linen": {
+          "match": "linen",
+          "line": "Linen: keep the natural slub texture and soft creases; do not make it look like smooth cotton."
+        },
+        "denim": {
+          "match": "denim|chambray",
+          "line": "Denim or chambray: keep the wash, seams and pocket flaps exactly."
+        },
+        "sheer": {
+          "match": "sheer|organza|mesh|georgette",
+          "line": "Sheer fabric: keep its see-through texture, but show only the off-white background through it, never skin."
+        },
+        "cuban": {
+          "match": "cuban|camp collar|resort",
+          "line": "Cuban (camp) collar lying flat with its notch, no collar stand."
+        },
+        "mandarin": {
+          "match": "mandarin|band collar|chinese collar",
+          "line": "Mandarin band collar standing upright, with no collar points."
+        },
+        "half_sleeve": {
+          "match": "half sleeve|short sleeve",
+          "line": "Short sleeves ending above the elbow, as sold."
+        },
+        "striped_checked": {
+          "match": "stripe|check|plaid|gingham",
+          "line": "Keep the stripes or checks straight, with the same width, spacing and colours as in the photos."
+        }
+      }
+    },
+    "tshirt": {
+      "label": "T-shirt",
+      "block": "Ghost-mannequin shot: invisible body, natural 3-D shape, the inside back of the neck visible. Sleeves relaxed and slightly away from the body. Keep the neckline exactly as in the photos (round, V, square, henley, polo).",
+      "subtypes": {
+        "crop": {
+          "match": "crop|cropped|baby tee",
+          "line": "Cropped or baby tee: short, fitted body ending above the waist exactly as sold; do not lengthen it."
+        },
+        "oversized": {
+          "match": "oversized|over-sized|boxy|baggy|drop shoulder|boyfriend",
+          "line": "Oversized cut: dropped shoulders, wide body, sleeves reaching towards the elbow; do not slim it down."
+        },
+        "fitted": {
+          "match": "ribbed|\\brib\\b|slim fit|fitted|bodycon",
+          "line": "Fitted or ribbed tee: keep the close shape and the rib texture."
+        },
+        "graphic": {
+          "match": "graphic|printed|print|slogan|typography",
+          "line": "Keep every graphic's exact artwork, text, size and position."
+        },
+        "polo": {
+          "match": "polo",
+          "line": "Polo collar neat, placket buttons as sold."
+        },
+        "striped": {
+          "match": "stripe",
+          "line": "Stripes straight and evenly spaced, matching the photos' width and colours."
+        },
+        "full_sleeve": {
+          "match": "full sleeve|long sleeve",
+          "line": "Long sleeves hanging straight down to the cuffs."
+        }
+      }
+    },
+    "kurta": {
+      "label": "Kurta",
+      "block": "Ghost-mannequin shot showing the full length to the hem, side slits visible, sleeves straight. Keep the neckline, yoke, placket, embroidery, borders and print placement exactly. Leave out the dupatta, pants, palazzo or leggings worn with it.",
+      "subtypes": {
+        "anarkali": {
+          "match": "anarkali|flared|umbrella|kalidar",
+          "line": "Anarkali or flared kurta: fitted bodice and full, flared skirt with all its panels and volume."
+        },
+        "a_line": {
+          "match": "a-line|a line",
+          "line": "A-line: gently widening from the chest to the hem."
+        },
+        "straight": {
+          "match": "straight",
+          "line": "Straight cut: the sides fall straight from the armholes to the hem."
+        },
+        "kaftan": {
+          "match": "kaftan|caftan",
+          "line": "Kaftan: wide, loose body with batwing or wide sleeves, laid out to show its full width."
+        },
+        "angrakha": {
+          "match": "angrakha",
+          "line": "Angrakha: keep the overlapping wrap front and its tie closures."
+        },
+        "short_kurti": {
+          "match": "short kurt|short tunic|hip[- ]length",
+          "line": "Short kurti or tunic: hip-length hem, as sold."
+        },
+        "high_low": {
+          "match": "high[- ]low|asymmetric|layered",
+          "line": "Keep the high-low or asymmetric hem exactly."
+        },
+        "chikankari": {
+          "match": "chikan|lucknowi|lakhnavi",
+          "line": "Chikankari: keep the fine hand embroidery, its placement and the fabric's sheerness; no skin through it."
+        },
+        "mirror_zari": {
+          "match": "mirror|zari|gota|sequin|embroider",
+          "line": "Keep every mirror, zari, gota or sequin detail and the embroidery placement exactly."
+        },
+        "sleeveless": {
+          "match": "sleeveless",
+          "line": "Sleeveless: keep it sleeveless; never add sleeves."
+        },
+        "bell_sleeve": {
+          "match": "bell sleeve|flared sleeve|puff",
+          "line": "Keep the sleeve flare or puff exactly."
+        },
+        "front_slit": {
+          "match": "front slit|center slit|centre slit",
+          "line": "Keep the front slit exactly; only the background shows through it."
+        }
+      }
+    },
+    "jacket": {
+      "label": "Jacket",
+      "block": "Ghost-mannequin shot with the inside lining visible at the neck. Keep the closure as sold (zipped, buttoned, tied or open), the collar or lapels neat, and every pocket, zip, button and belt that belongs to the jacket. Leave out the top, dress or bottoms worn under it.",
+      "subtypes": {
+        "cropped": {
+          "match": "crop|cropped",
+          "line": "Cropped jacket: the hem ends at or above the waist exactly as sold; do not lengthen it."
+        },
+        "denim": {
+          "match": "denim|jean",
+          "line": "Denim: keep the wash, button front, chest flap pockets and stitching."
+        },
+        "bomber": {
+          "match": "bomber",
+          "line": "Bomber: ribbed collar, cuffs and hem; zipped closed."
+        },
+        "puffer": {
+          "match": "puffer|quilted|padded",
+          "line": "Puffer or quilted: keep the quilting channels, volume and collar."
+        },
+        "leather": {
+          "match": "leather|biker|\\bpu\\b",
+          "line": "Leather or faux leather: keep the sheen, zips and lapels exactly."
+        },
+        "shacket": {
+          "match": "shacket|overshirt|shirt jacket",
+          "line": "Shacket: a shirt-style jacket with chest pockets, worn buttoned."
+        },
+        "longline": {
+          "match": "longline|long jacket|long coat|trench|duster",
+          "line": "Long jacket: keep its full length to the hem."
+        },
+        "belted": {
+          "match": "belt|belted|tie[- ]?up|waist tie",
+          "line": "Keep its own belt or waist tie, tied as sold."
+        },
+        "sleeveless": {
+          "match": "sleeveless|gilet|vest|koti",
+          "line": "Sleeveless jacket: keep it sleeveless; any sleeves seen belong to the top under it and must be left out."
+        },
+        "windcheater": {
+          "match": "windcheater|windbreaker|track jacket|anorak",
+          "line": "Light shell: keep the hood (if any), zips, panels and drawcords."
+        },
+        "varsity": {
+          "match": "varsity|letterman|baseball",
+          "line": "Varsity: keep the contrast sleeves, ribbed trims, snap buttons, patches and lettering exactly."
+        },
+        "ethnic": {
+          "match": "ethnic|embroider|mirror|zari|kantha|jacquard|brocade",
+          "line": "Keep the embroidery, mirror work or woven pattern exactly, with its placement."
+        }
+      }
+    },
+    "blouse": {
+      "label": "Saree blouse",
+      "block": "Front view of the blouse alone, as if on an invisible form: the cups or bust shape, neckline, sleeves and short hem exactly as sold. Keep borders, piping, embroidery, hooks and any padding shape. No saree, petticoat or skin.",
+      "subtypes": {
+        "sleeveless": {
+          "match": "sleeveless|strappy",
+          "line": "Sleeveless blouse: keep the armholes or straps exactly; never add sleeves."
+        },
+        "halter": {
+          "match": "halter",
+          "line": "Halter neck: straps meeting behind the neck; keep the tie or closure."
+        },
+        "sweetheart": {
+          "match": "sweetheart",
+          "line": "Sweetheart neckline exactly as cut."
+        },
+        "boat_neck": {
+          "match": "boat neck|boatneck",
+          "line": "Wide boat neckline exactly as cut."
+        },
+        "corset": {
+          "match": "corset|bustier",
+          "line": "Corset blouse: keep the boning seams and structured shape."
+        },
+        "padded": {
+          "match": "padded",
+          "line": "Padded blouse: keep the rounded, structured bust shape."
+        },
+        "puff_sleeve": {
+          "match": "puff|elbow|three[- ]quarter|3/4|full sleeve",
+          "line": "Keep the sleeve length and shape (puff, elbow, three-quarter or full) exactly."
+        },
+        "embellished": {
+          "match": "sequin|zari|embroider|mirror|zardozi|beaded|stone",
+          "line": "Keep every sequin, zari, mirror or bead detail exactly, with its pattern and density."
+        },
+        "brocade": {
+          "match": "brocade|banarasi|jacquard|silk",
+          "line": "Keep the woven brocade or silk pattern and its sheen exactly."
+        }
+      }
+    }
+  },
+  "category_from_title": {
+    "about": "Fix catalogue categories the title contradicts, before choosing the block.",
+    "rules": [
+      {
+        "match": "\\bt-?shirts?\\b|\\btees?\\b",
+        "category": "tshirt",
+        "only_from": [
+          "top",
+          "shirt",
+          "jacket"
+        ]
+      },
+      {
+        "match": "\\bkurt(a|i)s?\\b",
+        "category": "kurta",
+        "only_from": [
+          "top",
+          "shirt"
+        ]
+      }
+    ]
+  }
+}

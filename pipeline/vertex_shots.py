@@ -21,7 +21,9 @@ import csv
 import io
 import re
 import json
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +43,10 @@ SHOTS_DIR, REVIEW, COMPARE_DIR = "vertex_shots", "vertex_review.html", None
 PRO = dict(MODEL="gemini-3-pro-image", LOCATION="global", USD_IN=2.0 / 1e6, USD_OUT=120.0 / 1e6,
            SHOTS_DIR="vertex_shots_pro", REVIEW="vertex_review_pro.html", COMPARE_DIR="vertex_flash_dropped")
 INR = 85.0
+LOCAL = threading.Lock()   # local model work (cut-out, checks) runs one at a time; API calls run in parallel
+LOG_LOCK = threading.Lock()
+LOG_FIELDS = ["id", "title", "category", "photos_sent", "attempts", "tokens_in", "tokens_out", "cost_inr",
+              "checks", "status", "file", "prompt_version"]
 
 SHARED = """You are editing product photos for a fashion catalogue.
 
@@ -131,21 +137,48 @@ def build_prompt(it, n, retry_reason=None):
     return SHARED.format(n=n, block=block_for(pc), details=details, retry=retry, cat=cat)
 
 
-# ---------------------------------------------------------------- JSON spec (config/men_topwear.json)
+# ---------------------------------------------------------------- JSON specs (config/<gender>_<department>.json)
 SPEC_FILE = ROOT / "config" / "men_topwear.json"
-_SPEC, _RAW_TEXT = None, {}
+SPEC_FILES = {("men", "topwear"): SPEC_FILE,
+              ("women", "topwear"): ROOT / "config" / "women_topwear.json"}
+_SPEC, _SPECS, _RAW_TEXT = None, {}, {}  # _SPEC: an override (used by vertex_page for old versions)
 
 
-def spec():
-    global _SPEC
-    if _SPEC is None:
-        _SPEC = json.loads(SPEC_FILE.read_text(encoding="utf-8")) if SPEC_FILE.exists() else {}
-    return _SPEC
+def spec(it=None):
+    """The prompt spec for this item (by gender and department); men's topwear if no item."""
+    if _SPEC is not None:
+        return _SPEC
+    key = (it.get("_cat"), it.get("department")) if it else ("men", "topwear")
+    if key not in _SPECS:
+        f = SPEC_FILES.get(key)
+        _SPECS[key] = json.loads(f.read_text(encoding="utf-8")) if f and f.exists() else {}
+    return _SPECS[key]
 
 
 def in_spec(it):
-    sc = spec().get("scope") or {}
-    return bool(sc) and it.get("_cat") == sc.get("gender") and it.get("department") == sc.get("department")
+    sp = spec(it)
+    sc = sp.get("scope") or {}
+    if not (sc and it.get("_cat") == sc.get("gender") and it.get("department") == sc.get("department")):
+        return False
+    cats = sc.get("categories")  # a spec may cover only some categories; the rest use the old prompt
+    return not cats or spec_category(it, sp) in cats
+
+
+def spec_category(it, sp):
+    c = prompt_category(it)
+    for rule in (sp.get("category_from_title") or {}).get("rules", []):
+        if it["category"] in rule["only_from"] and re.search(rule["match"], it.get("title") or "", re.I):
+            c = rule["category"]
+    return c
+
+
+def model_setting(it, key, default):
+    return ((spec(it).get("model") or {}).get(key, default)) if in_spec(it) else default
+
+
+def version_label(it):
+    sp = spec(it)
+    return sp.get("version_label") or f"json{sp.get('schema_version', 1)}"
 
 
 def raw_text(it):
@@ -168,15 +201,12 @@ def raw_text(it):
 def plan_shots(it):
     """The pictures one item needs. Default: one front picture. Men's topwear from the JSON
     spec: an ethnic set gets one picture per piece; a back-printed garment gets front + back."""
-    cat0 = prompt_category(it)
-    for rule in (spec().get("category_from_title") or {}).get("rules", []) if in_spec(it) else []:
-        if it["category"] in rule["only_from"] and re.search(rule["match"], it.get("title") or "", re.I):
-            cat0 = rule["category"]
+    cat0 = spec_category(it, spec(it)) if in_spec(it) else prompt_category(it)
     base = dict(suffix="", view="front", category=cat0,
                 department=it.get("department"), piece=None, set_names=None)
     if not in_spec(it):
         return [dict(base, legacy=True)]
-    sc = spec()["special_cases"]
+    sc = spec(it)["special_cases"]
     es = sc["ethnic_set"]
     if it["category"] in es["applies_to"] and re.search(es["set_words"], it["title"], re.I):
         found = [k for k, pc in es["pieces"].items()
@@ -198,7 +228,7 @@ def plan_shots(it):
 
 
 def build_prompt_json(it, n, shot, reason=None):
-    sp = spec()
+    sp = spec(it)
     P = sp["prompt"]
     pc = shot["category"]
     if pc in sp["categories"]:
@@ -206,6 +236,8 @@ def build_prompt_json(it, n, shot, reason=None):
         block, label = c["block"], c["label"].lower()
         text = (it.get("title") or "") + " " + " ".join(it.get("wear_types") or [])
         subs = [v["line"] for v in c["subtypes"].values() if re.search(v["match"], text, re.I)]
+        if shot.get("piece") and sp["special_cases"]["ethnic_set"].get("piece_subtypes") is False:
+            subs = []  # the title describes the whole set, so its words may belong to another piece
     else:  # a set piece that is not topwear (bottom, dupatta)
         block, label, subs = sp["piece_blocks"][pc], shot["piece"].split(" (")[0], []
     if shot.get("piece"):
@@ -235,7 +267,7 @@ def build_prompt_json(it, n, shot, reason=None):
             line = line.replace("(no top, shirt, trousers, skirt or jacket worn with it)",
                                 "(no kurta, top, shirt or jacket worn with it)")
         pres.append(line)
-    out = "\n".join(P["intro"]).format(n=n, cat=label)
+    out = "\n".join(P["intro"]).format(n=n, cat=label, title=(it.get("title") or "").strip())
     out += "\n\nFIDELITY (most important):\n" + "\n".join("- " + x for x in P["fidelity"])
     out += "\n\nPRESENTATION:\n" + "\n".join("- " + x for x in pres)
     out += "\n\n" + P["details"].format(cat=label, hints="; ".join(hints))
@@ -352,17 +384,17 @@ def is_closeup(im, seg):
     return g.mean() > 0.6 and edge(g[:, 0]) and edge(g[:, -1]) and edge(g[0])
 
 
-def photos(it, session, n=3, seg=None):
+def photos(it, session, n=3, seg=None, size=768):
     from .imaging import sized_url
     whole, close = [], []
     for src in (it.get("images") or [])[:n + 2]:
         if len(whole) >= n:
             break
         try:
-            r = session.get(sized_url(src, 768), timeout=30)
+            r = session.get(sized_url(src, size), timeout=30)
             r.raise_for_status()
             im = Image.open(io.BytesIO(r.content)).convert("RGB")
-            im.thumbnail((768, 768))
+            im.thumbnail((size, size))
             buf = io.BytesIO()
             im.save(buf, "JPEG", quality=90)
             (close if seg is not None and is_closeup(im, seg) else whole).append(buf.getvalue())
@@ -388,13 +420,22 @@ def _photos_old(it, session, n=3):
     return out
 
 
-def generate(client, prompt, pics):
+def generate(client, prompt, pics, temperature=0.4):
     from google.genai import types
     parts = [types.Part.from_bytes(data=p, mime_type="image/jpeg") for p in pics] + [prompt]
-    r = client.models.generate_content(
-        model=MODEL, contents=parts,
-        config=types.GenerateContentConfig(response_modalities=["IMAGE"], temperature=0.4,
-                                           image_config=types.ImageConfig(aspect_ratio="1:1")))
+    for net_try in range(4):  # a dropped connection is retried here; it is not a new attempt
+        try:
+            r = client.models.generate_content(
+                model=MODEL, contents=parts,
+                config=types.GenerateContentConfig(response_modalities=["IMAGE"], temperature=temperature,
+                                                   image_config=types.ImageConfig(aspect_ratio="1:1")))
+            break
+        except Exception as e:  # noqa: BLE001 - network or server hiccup
+            msg = str(e)
+            if net_try == 3 or not re.search(r"10053|10054|timed? ?out|Connect|ReadError|RemoteProtocol|"
+                                             r"\b(429|500|502|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED", msg, re.I):
+                raise
+            time.sleep(5 * (net_try + 1))
     u = r.usage_metadata
     tin, tout = (u.prompt_token_count or 0), (u.candidates_token_count or 0)
     for cand in r.candidates or []:
@@ -420,7 +461,8 @@ def do_item(it, client, seg, session, force=False):
             recs.append({"id": sid, "status": "exists", "file": rel})
             continue
         if allpics is None:
-            allpics = photos(it, session, n=5, seg=seg)
+            with LOCAL:
+                allpics = photos(it, session, n=5, seg=seg, size=model_setting(it, "photo_size", 768))
         pics = allpics if shot["view"] == "back" else allpics[:3]  # the back shot needs the back photos
         if not pics:
             recs.append({"id": sid, "status": "no shop photo", "file": ""})
@@ -433,26 +475,32 @@ def do_item(it, client, seg, session, force=False):
             rec["attempts"] = attempt
             prompt = (build_prompt(it, len(pics), reason) if shot.get("legacy")
                       else build_prompt_json(it, len(pics), shot, reason))
-            img, tin, tout = generate(client, prompt, pics)
+            try:
+                img, tin, tout = generate(client, prompt, pics, model_setting(it, "temperature", 0.4))
+            except Exception as e:  # noqa: BLE001 - keep going with the next picture
+                reason = f"API error: {str(e)[:120]}"
+                img, tin, tout = None, 0, 0
             rec["tokens_in"] += tin
             rec["tokens_out"] += tout
             if img is None:
-                reason = "no image was returned"
+                reason = reason if reason and reason.startswith("API error") else "no image was returned"
                 continue
             RAW.mkdir(parents=True, exist_ok=True)
             img.save(RAW / f"{site}_{pid}{shot['suffix']}_a{attempt}.png")
-            alpha, bbox, reason = check(img, view_it, seg)
-            if reason and "below" in reason:
-                trimmed = trim_below(img, view_it, seg)
-                if trimmed is not None:
-                    alpha, bbox, reason = check(trimmed, view_it, seg)
-                    if reason is None:
-                        img = trimmed
-                        rec["trimmed"] = "yes"
+            with LOCAL:
+                alpha, bbox, reason = check(img, view_it, seg)
+                if reason and "below" in reason:
+                    trimmed = trim_below(img, view_it, seg)
+                    if trimmed is not None:
+                        alpha, bbox, reason = check(trimmed, view_it, seg)
+                        if reason is None:
+                            img = trimmed
+                            rec["trimmed"] = "yes"
+                if reason is None:
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    compose(img, alpha, bbox).save(out, quality=90, optimize=True)
+                    rec.update(status="ok", file=rel)
             if reason is None:
-                out.parent.mkdir(parents=True, exist_ok=True)
-                compose(img, alpha, bbox).save(out, quality=90, optimize=True)
-                rec.update(status="ok", file=rel)
                 break
         note = view_it.pop("_colour_note", None)
         if note and rec["status"] == "ok" and not shot.get("piece"):
@@ -461,7 +509,7 @@ def do_item(it, client, seg, session, force=False):
             rec["status"] = "failed checks"
             rec["checks"] = reason or ""
         rec["cost_inr"] = round((rec["tokens_in"] * USD_IN + rec["tokens_out"] * USD_OUT) * INR, 2)
-        rec["prompt_version"] = PROMPT_VERSION if shot.get("legacy") else f"json{spec().get('schema_version', 1)}"
+        rec["prompt_version"] = PROMPT_VERSION if shot.get("legacy") else version_label(it)
         recs.append(rec)
     return recs
 
@@ -551,6 +599,7 @@ def main(argv=None):
     ap.add_argument("--pro", action="store_true",
                     help="use Nano Banana Pro at the global location; separate folder, log and review page")
     ap.add_argument("--tag", help="keep this run apart: its own picture folder, log, raw folder and review page")
+    ap.add_argument("--workers", type=int, default=1, help="pictures made at the same time (API calls in parallel)")
     ap.add_argument("--plan", metavar="PROMPTS_FILE",
                     help="free dry run: list the pictures, write the prompts to this file, no API call")
     a = ap.parse_args(argv)
@@ -578,21 +627,29 @@ def main(argv=None):
     session = make_session()
     session.headers["Accept"] = "image/*"
     rows = []
-    for k, iid in enumerate(ids, 1):
+
+    def one(k, iid):
         t = time.time()
-        for r in do_item(items[iid], client, seg, session, a.force):
-            rows.append(r)
-            tag = ("#" + r["id"].split("#")[1]) if "#" in r["id"] else ""
-            print(f"{k}/{len(ids)}  {r.get('status'):<14} {r.get('attempts', 0)} call(s)  ₹{r.get('cost_inr', 0):<5} "
-                  f"{time.time() - t:5.1f}s  {items[iid]['title'][:50]} {tag}  {r.get('checks', '')}", flush=True)
-    new = not LOG.exists()
-    with open(LOG, "a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["id", "title", "category", "photos_sent", "attempts", "tokens_in",
-                                          "tokens_out", "cost_inr", "checks", "status", "file",
-                                          "prompt_version"], extrasaction="ignore")
-        if new:
-            w.writeheader()
-        w.writerows(r for r in rows if r.get("status") not in ("exists",))
+        try:
+            recs = do_item(items[iid], client, seg, session, a.force)
+        except Exception as e:  # noqa: BLE001 - one bad item must not stop the run
+            print(f"{k}/{len(ids)}  error  {items[iid]['title'][:50]}  {str(e)[:150]}", flush=True)
+            return
+        with LOG_LOCK:  # written after every item, so a crash loses nothing
+            new = not LOG.exists()
+            with open(LOG, "a", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=LOG_FIELDS, extrasaction="ignore")
+                if new:
+                    w.writeheader()
+                w.writerows(r for r in recs if r.get("status") not in ("exists",))
+            for r in recs:
+                rows.append(r)
+                tag = ("#" + r["id"].split("#")[1]) if "#" in r["id"] else ""
+                print(f"{k}/{len(ids)}  {r.get('status'):<14} {r.get('attempts', 0)} call(s)  ₹{r.get('cost_inr', 0):<5} "
+                      f"{time.time() - t:5.1f}s  {items[iid]['title'][:50]} {tag}  {r.get('checks', '')}", flush=True)
+
+    with ThreadPoolExecutor(max(1, a.workers)) as ex:
+        list(ex.map(lambda kv: one(*kv), enumerate(ids, 1)))
     # raw outputs are linked from the review page
     rawweb = ROOT / "web" / ("raw" + RAW.name[len("vertex_raw"):])
     rawweb.mkdir(exist_ok=True)

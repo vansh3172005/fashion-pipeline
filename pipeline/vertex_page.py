@@ -33,12 +33,16 @@ RUNS = {
     "pro":    ("vertex_log_pro.csv",    "vertex_raw_pro",    None),
     "nb_v2":  ("vertex_log_v2.csv",     "vertex_raw_v2",     None),
     "pro_v2": ("vertex_log_pro_v2.csv", "vertex_raw_pro_v2", None),
+    "w_nb":   ("vertex_log_w1.csv",     "vertex_raw_w1",     None),   # women's topwear, prompt w1
+    "w_pro":  ("vertex_log_w1_pro.csv", "vertex_raw_w1_pro", None),
 }
 PRICE = {"nb": 3.3, "pro": 11.8}
 MODEL = {"nb": "gemini-2.5-flash-image (Nano Banana)", "pro": "gemini-3-pro-image (Nano Banana Pro)"}
 SPECS = {"json1": ROOT / "config" / "men_topwear.json",
-         "json2": ROOT / "config" / "archive" / "men_topwear_v2_rolled_back.json"}
-VERSION_NAME = {"json1": "prompt v1 (in use)", "json2": "tuned prompt v2 (rolled back)"}
+         "json2": ROOT / "config" / "archive" / "men_topwear_v2_rolled_back.json",
+         "w1": ROOT / "config" / "women_topwear.json"}
+VERSION_NAME = {"json1": "prompt v1 (in use)", "json2": "tuned prompt v2 (rolled back)",
+                "w1": "women's prompt w1"}
 PROMPTS: list[str] = []   # unique prompt texts, shown by index
 _PROMPT_IDX: dict[str, int] = {}
 
@@ -47,7 +51,7 @@ def prompt_info(run, rid, item):
     """The prompt the shown picture was made with, as (index into PROMPTS, short meta line)."""
     import pipeline.vertex_shots as vs
     rows = [r for i, r in read_log_all(RUNS[run][0]) if i == rid]
-    gen = [r for r in rows if (r.get("prompt_version") or "").startswith("json")]
+    gen = [r for r in rows if r.get("prompt_version") in SPECS]
     if not gen:
         return None
     g = gen[-1]
@@ -58,7 +62,7 @@ def prompt_info(run, rid, item):
         attempt = int(m.group(1)) if m else attempt
     ver = g["prompt_version"]
     vs._SPEC = json.loads(SPECS[ver].read_text(encoding="utf-8"))
-    it = dict(item, _cat="men")
+    it = dict(item, _cat="women" if run.startswith("w_") else "men")
     sfx = split(rid)[3]
     shot = next((sh for sh in vs.plan_shots(it) if sh["suffix"] == sfx), None)
     if shot is None:
@@ -70,7 +74,7 @@ def prompt_info(run, rid, item):
     if text not in _PROMPT_IDX:
         _PROMPT_IDX[text] = len(PROMPTS)
         PROMPTS.append(text)
-    meta = (f"{MODEL['pro' if run.startswith('pro') else 'nb']} · {VERSION_NAME[ver]} · "
+    meta = (f"{MODEL['pro' if 'pro' in run else 'nb']} · {VERSION_NAME[ver]} · "
             f"{n} shop photo{'s' if n != 1 else ''} sent · attempt {attempt}")
     return _PROMPT_IDX[text], meta
 
@@ -207,6 +211,44 @@ def main():
                     f'<div class="pics">{shop_fig(it)}{"".join(figs)}</div></div>')
     n2 = len(sec2)
     n1 = len(sample)
+
+    # ---- section 3: women's topwear, prompt w1 tuned for Nano Banana, vs Pro on the same prompt
+    wcat = {i["id"]: i for i in json.loads((WEB / "catalogue_women.json").read_text(encoding="utf-8"))}
+    wv = verdicts.get("women_w1", {})
+    wids = sorted({rid for run in ("w_nb", "w_pro") for rid in logs[run] if split(rid)[0] in wcat},
+                  key=lambda r: (["top", "tshirt", "shirt", "kurta", "jacket", "blouse"].index(wcat[split(r)[0]]["category"])
+                                 if wcat[split(r)[0]]["category"] in ("top", "tshirt", "shirt", "kurta", "jacket", "blouse") else 9, r))
+    sec3, prev, wscore, wcost = [], None, [0, 0], [0.0, 0.0]
+    for run, k in (("w_nb", 0), ("w_pro", 1)):
+        for _, r in read_log_all(RUNS[run][0]):
+            wcost[k] += float(r.get("cost_inr") or 0)
+    for rid in wids:
+        it = wcat[split(rid)[0]]
+        if it["category"] != prev:
+            prev = it["category"]
+            sec3.append(f'<h3>{html.escape(prev.replace("_", " ").title())}</h3>')
+        v = wv.get(rid) or [None, None]
+        figs = []
+        for run, k, name in (("w_nb", 0, "Nano Banana · tuned prompt w1"), ("w_pro", 1, "Nano Banana Pro · same prompt")):
+            src, ok = picture(run, rid, logs) if rid in logs[run] else (None, False)
+            wscore[k] += v[k] == "ok"
+            figs.append(fig(src, name, v[k], failed=bool(src) and not ok, prompt=prompt_info(run, rid, it)))
+        sec3.append(f'<div class="row"><div class="cap"><b>{html.escape(it["title"])}</b>'
+                    f'<span>{html.escape(it["site"])} · {view_name(rid)}</span></div>'
+                    f'<div class="pics">{shop_fig(it)}{"".join(figs)}</div></div>')
+    n3 = len(wids)
+    reviewed = sum(1 for r in wids if r in wv)
+    women_html = "" if not wids else f"""
+<h2 id="women">Women's topwear: tuned Nano Banana vs Nano Banana Pro</h2>
+<p class="lead">Five items each of tops, t-shirts, shirts, kurtas, jackets and saree blouses ({len({split(r)[0] for r in wids})} items,
+{n3} pictures: kurta sets split into pieces, back designs get a back view). Both models got the same shop photos (1024 px) and the
+same prompt, <code>config/women_topwear.json</code> (w1), which was tuned to bring Nano Banana closer to Pro.</p>
+<div class="cards">
+<div class="card"><b>{wscore[0]} / {n3}</b><span>usable from tuned Nano Banana · ₹{wcost[0]:.0f} for this run</span></div>
+<div class="card"><b>{wscore[1]} / {n3}</b><span>usable from Nano Banana Pro · ₹{wcost[1]:.0f} for this run</span></div>
+<div class="card"><b>{reviewed} / {n3}</b><span>pictures checked by eye so far</span></div>
+</div>
+{''.join(sec3)}"""
     prompts_json = json.dumps(PROMPTS, ensure_ascii=False).replace("</", "<\\/")
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -236,7 +278,7 @@ figcaption{{font-size:12px;color:var(--mute);margin-top:4px}}figcaption a{{color
 .minor{{font-size:12px;color:var(--mute);margin:4px 0 0;width:100%}}nav a{{margin-right:14px}}
 </style></head><body>
 <header><a href="index.html">← Catalogue</a><h1>AI product pictures (Vertex AI pilot)</h1>
-<nav><a href="#sample">Men's topwear sample</a><a href="#problems">10 problem items</a><a href="#how">How it works</a></nav></header>
+<nav>{'<a href="#women">Women' + chr(39) + 's topwear</a>' if wids else ''}<a href="#sample">Men's topwear sample</a><a href="#problems">10 problem items</a><a href="#how">How it works</a></nav></header>
 <main>
 <p class="lead">Studio product pictures made from the shops' own photos with Google's image models on Vertex AI:
 the garment alone, front view, on a plain off-white background. Every picture below was checked by eye
@@ -258,6 +300,7 @@ variants. Each was redone with both models, with the original prompt and with a 
 <tr><td>Nano Banana</td><td>{score[0]} / {n2}</td><td>{score[2]} / {n2}</td></tr>
 <tr><td>Nano Banana Pro</td><td>{score[1]} / {n2}</td><td>{score[3]} / {n2}</td></tr></table>
 {''.join(sec2)}
+{women_html}
 <h2 id="how">How it works</h2>
 <ul>
 <li>One request per picture: up to 3 shop photos plus a prompt built from <code>config/men_topwear.json</code>

@@ -250,7 +250,8 @@ the data, not photos: an unusual cut is shown as its closest template.
 Studio product pictures made from the shops' own photos with Google's image
 models on Vertex AI. This is a **pilot**:
 
-- it covers men's topwear only, 5 items per category;
+- it covers men's topwear (11 categories) and women's topwear (top, shirt,
+  t-shirt, kurta, jacket, saree blouse), 5 items per category;
 - the flat sketches are still what the catalogue shows;
 - API calls are made only when the owner asks, after the cost has been quoted.
 
@@ -260,11 +261,14 @@ The full write-up is [`vertex_image_plan.md`](vertex_image_plan.md).
 python -m pipeline.vertex_shots --ids-file items.json --plan prompts.txt   # dry run: prompts + cost, no API call
 python -m pipeline.vertex_shots --ids-file items.json                      # Nano Banana (gemini-2.5-flash-image)
 python -m pipeline.vertex_shots --ids-file items.json --pro                # Nano Banana Pro (gemini-3-pro-image)
+python -m pipeline.vertex_shots --ids-file items.json --workers 6          # 6 pictures at once
 python -m pipeline.vertex_page                                             # rebuild web/pictures.html (no API call)
 ```
 
 - **Prompts:** they come from
-  [`config/men_topwear.json`](config/men_topwear.json):
+  [`config/men_topwear.json`](config/men_topwear.json) and
+  [`config/women_topwear.json`](config/women_topwear.json), chosen by the
+  item's gender. Both files have:
   - shared rules;
   - one block per category, with a line per sub-type;
   - back-printed garments get a front and a back picture;
@@ -273,7 +277,11 @@ python -m pipeline.vertex_page                                             # reb
   nothing below the hem, no face). A picture that fails is retried once.
 - **Results:** on the 61-picture sample, Nano Banana got 61/61 usable
   (about ₹3.3 each) and Pro got 57/61 (about ₹11.8 each). On the 10 hardest
-  items (ethnic sets, back views), Pro got 18/20 and Nano Banana 8/20.
+  items (ethnic sets, back views), Pro got 18/20 and Nano Banana 8/20. On the
+  women's 38-picture sample, with a prompt tuned for Nano Banana, Nano Banana
+  got 26/38 and Pro 33/38.
+- **Prompt button:** the **i** button on each AI picture shows the exact prompt
+  it was made with.
 - **Git:** full-size pictures and raw outputs stay local. Only the small
   copies in `web/pictures/` are committed.
 
